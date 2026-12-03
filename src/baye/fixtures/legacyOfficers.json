@@ -1,0 +1,51 @@
+{
+  "2": {
+    "145": {
+      "birth_year": 0,
+      "age": 40,
+      "appear_city_id1": 17
+    },
+    "182": {
+      "birth_year": 181,
+      "age": 19,
+      "appear_city_id1": 27
+    }
+  },
+  "4": {
+    "13": {
+      "birth_year": 0,
+      "age": 22,
+      "appear_city_id1": 0
+    },
+    "15": {
+      "birth_year": 0,
+      "age": 22,
+      "appear_city_id1": 0
+    },
+    "102": {
+      "birth_year": 0,
+      "age": 22,
+      "appear_city_id1": 0
+    },
+    "103": {
+      "birth_year": 0,
+      "age": 22,
+      "appear_city_id1": 0
+    },
+    "152": {
+      "birth_year": 0,
+      "age": 22,
+      "appear_city_id1": 0
+    },
+    "153": {
+      "birth_year": 0,
+      "age": 22,
+      "appear_city_id1": 0
+    },
+    "174": {
+      "birth_year": 170,
+      "age": 22,
+      "appear_city_id1": 3
+    }
+  }
+}

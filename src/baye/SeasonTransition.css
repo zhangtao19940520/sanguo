@@ -1,0 +1,80 @@
+.baye-season-transition {
+  --season-color: #d1dfb1;
+  --season-glow: #73947a;
+  --season-bg: #172b25;
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  outline: none;
+  color: var(--season-color);
+  background: radial-gradient(ellipse at 50% 40%, var(--season-glow), transparent 65%), var(--season-bg);
+  font-family: var(--font-serif);
+  animation: baye-season-curtain 3s ease both;
+}
+.baye-season-transition.season-rain { --season-color: #d5e6d3; --season-glow: #3e7976; --season-bg: #102b31; }
+.baye-season-transition.season-leaf { --season-color: #f1d09b; --season-glow: #946542; --season-bg: #30241d; }
+.baye-season-transition.season-snow { --season-color: #dfebed; --season-glow: #5b7e90; --season-bg: #182631; }
+.baye-season-transition::before {
+  content: "";
+  position: absolute;
+  inset: 18px;
+  border: 1px solid currentColor;
+  opacity: .2;
+  pointer-events: none;
+}
+.baye-season-copy { position: relative; text-align: center; padding: 30px; animation: baye-season-reveal 3s ease both; }
+.baye-season-copy p { margin: 0; }
+.baye-season-date { font-size: clamp(13px, 2vw, 17px); letter-spacing: .4em; opacity: .8; }
+.baye-season-character {
+  font-size: clamp(120px, 23vmin, 230px);
+  font-weight: 700;
+  line-height: 1.3;
+  text-shadow: 0 8px 50px #0004;
+}
+.baye-season-copy h2 { margin: 0 0 16px; padding-left: .45em; font-size: clamp(26px, 5vmin, 42px); font-weight: 400; letter-spacing: .45em; }
+.baye-season-verse { font-size: clamp(14px, 2.7vmin, 19px); letter-spacing: .2em; }
+.baye-season-copy .baye-season-months { margin-top: 24px; font-size: 12px; letter-spacing: .24em; opacity: .55; }
+.baye-season-orbit { position: absolute; width: min(65vmin, 580px); aspect-ratio: 1; border: 1px solid currentColor; border-radius: 50%; opacity: .12; transform: scale(1.15); animation: baye-season-orbit 3s ease-out both; }
+.baye-season-landscape { position: absolute; inset: 0; z-index: -1; }
+.baye-season-landscape i { position: absolute; inset: 48% -10% -10%; background: #0a191b; opacity: .18; clip-path: polygon(0 65%, 12% 24%, 21% 49%, 34% 0, 46% 37%, 52% 16%, 65% 60%, 77% 15%, 91% 50%, 100% 30%, 100% 100%, 0 100%); animation: baye-season-mountains 3s ease-out both; }
+.baye-season-landscape i:nth-child(2) { inset: 60% -25% -10%; opacity: .24; transform: scaleX(-1); }
+.baye-season-landscape i:nth-child(3) { inset: 77% -5% -15%; opacity: .38; }
+.baye-season-particles { position: absolute; inset: 0; pointer-events: none; }
+.baye-season-particles i {
+  position: absolute;
+  left: var(--x);
+  top: -10%;
+  width: var(--size);
+  height: calc(var(--size) * .6);
+  border-radius: 80% 0 80% 20%;
+  background: #ecc7c0;
+  opacity: .55;
+  animation: baye-season-fall var(--duration) var(--delay) linear infinite;
+}
+.season-leaf .baye-season-particles i { background: #e0a059; border-radius: 0 80% 0 80%; }
+.season-rain .baye-season-particles i { width: 1px; height: 70px; border-radius: 0; background: linear-gradient(transparent, #d5ecec); opacity: .3; animation-name: baye-season-rain; }
+.season-snow .baye-season-particles i { width: calc(var(--size) * .5); height: calc(var(--size) * .5); background: #f3f8ff; border-radius: 50%; }
+.baye-season-progress { position: absolute; bottom: 30px; left: calc(50% - 60px); width: 120px; height: 1px; background: #ffffff20; }
+.baye-season-progress span { display: block; height: 100%; background: currentColor; transform-origin: left; animation: baye-season-progress 3s linear both; }
+@keyframes baye-season-curtain { 0% { opacity: 0; } 14%, 84% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes baye-season-reveal { 0% { opacity: 0; transform: translateY(22px); filter: blur(5px); } 24%, 82% { opacity: 1; transform: translateY(0); filter: blur(0); } 100% { opacity: 0; transform: translateY(-12px); } }
+@keyframes baye-season-orbit { from { opacity: 0; transform: scale(.85); } to { opacity: .18; transform: scale(1.2); } }
+@keyframes baye-season-mountains { from { translate: 0 30px; } to { translate: 0 0; } }
+@keyframes baye-season-fall { from { transform: translate3d(-30px, -5vh, 0) rotate(0); } to { transform: translate3d(100px, 115vh, 0) rotate(220deg); } }
+@keyframes baye-season-rain { from { transform: translate3d(20px, -10vh, 0) rotate(14deg); } to { transform: translate3d(-80px, 115vh, 0) rotate(14deg); } }
+@keyframes baye-season-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (max-height: 500px) {
+  .baye-season-character { font-size: 100px; line-height: 1.15; }
+  .baye-season-copy { padding: 20px; }
+  .baye-season-copy h2 { margin-bottom: 8px; }
+  .baye-season-copy .baye-season-months { margin-top: 12px; }
+  .baye-season-progress { bottom: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .baye-season-transition, .baye-season-transition * { animation: none; }
+  .baye-season-particles { display: none; }
+}

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>战争验收 · 隔离测试场景</title></head>
+<body>
+<div id="root"></div>
+<a href="/" style="position:fixed;bottom:8px;right:14px;z-index:100;color:#c9a227;background:#14161b;padding:4px 10px;font-size:11px">守城验收 · 存档隔离 · 返回正式游戏</a>
+<script type="module">
+  // Development-only fixture. Keep browser verification from overwriting player saves.
+  const memory = new Map();
+  Object.defineProperty(window, 'localStorage', { value: {
+    getItem: (key) => memory.get(key) ?? null,
+    setItem: (key, value) => memory.set(key, value),
+    removeItem: (key) => memory.delete(key),
+  }});
+  const { warFixture } = await import('./war-fixture.ts');
+  const { useStore } = await import('../src/store.ts');
+  const state = warFixture(1);
+  const attackPreview = new URLSearchParams(location.search).get('side') === 'attack';
+  state.playerForceId = attackPreview ? 0 : 1;
+  state.rngState = 1;
+  state.officers[0].unitType = 'cavalry';
+  state.officers[1].unitType = 'archer';
+  state.officers[2].unitType = 'infantry';
+  state.officers[3].unitType = 'navy';
+  state.cities[1].troops = state.cities[3].troops = 7000;
+  ['陈留', '小沛', '濮阳', '下邳'].forEach((name, i) => state.cities[i].name = name);
+  ['夏侯惇', '赵云', '张辽', '关羽'].forEach((name, i) => state.officers[i].name = name);
+  ['曹操', '刘备', '吕布'].forEach((name, i) => state.forces[i].name = name);
+  if (attackPreview) {
+    state.officers[0].troops = 3000;
+    const attackers = [
+      { name: '荀攸', unitType: 'archer', leadership: 89 },
+      { name: '曹仁', unitType: 'infantry', leadership: 88 },
+      { name: '于禁', unitType: 'navy', leadership: 87 },
+    ];
+    for (const recruit of attackers) state.officers.push({ ...state.officers[0], ...recruit, id: state.officers.length, troops: 3000 });
+    for (const [name, unitType] of [['张飞', 'infantry'], ['关羽', 'cavalry'], ['陈登', 'navy']]) {
+      state.officers.push({ ...state.officers[1], name, unitType, id: state.officers.length, troops: 0 });
+    }
+  }
+  useStore.setState({ state, screen: 'game', war: null, turnProgress: null, report: null, incomeReport: null });
+  await import('../src/main.tsx');
+  if (attackPreview) useStore.getState().cmd({ type: 'march', fromCityId: 0, toCityId: 1, officerIds: [0, 4, 5, 6] });
+</script>
+</body>
+</html>

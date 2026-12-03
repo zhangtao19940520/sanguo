@@ -1,0 +1,19 @@
+.startup-screen { min-height: 100dvh; display: grid; place-items: center; padding: 32px 24px; box-sizing: border-box; background: radial-gradient(ellipse at 50% 28%, #293028 0%, #171c1b 40%, #101413 85%); color: #ece5d3; }
+.startup-card { width: min(100%, 460px); text-align: center; }
+.startup-seal { display: inline-grid; place-items: center; width: 42px; height: 46px; border: 1px solid #ac6550; outline: 1px solid #ac655066; outline-offset: 4px; color: #ce876b; font: 18px 'Songti SC', serif; letter-spacing: 2px; margin-bottom: 30px; }
+.startup-eyebrow { font-size: 11px; letter-spacing: .32em; color: #a89c7b; }
+.startup-card h1 { font: 700 clamp(42px, 10vw, 60px)/1.5 'Songti SC', 'STSong', 'SimSun', serif; letter-spacing: .18em; margin: 14px 0 8px; padding-left: .18em; color: #ead9ac; }
+.startup-subtitle { color: #a5aa9d; font-size: 13px; letter-spacing: .18em; margin-bottom: 68px; }
+.startup-status, .startup-details { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; text-align: left; }
+.startup-status { font-size: 13px; color: #d7cfb7; margin-bottom: 13px; }
+.startup-status strong { font: 26px/1 ui-monospace, monospace; color: #ddc78e; font-variant-numeric: tabular-nums; }
+.startup-status small { font-size: 12px; margin-left: 3px; }
+.startup-track { height: 6px; background: #ffffff0c; border: 1px solid #b9a77228; border-radius: 6px; overflow: hidden; }
+.startup-track > div { height: 100%; background: linear-gradient(90deg, #8e7949, #dfc88b); border-radius: inherit; transition: width .16s linear; }
+.startup-details { margin-top: 12px; font-size: 11px; color: #9a9e93; font-variant-numeric: tabular-nums; }
+.startup-hint { min-height: 36px; color: #91968a; font-size: 12px; line-height: 1.8; margin: 24px 0 0; }
+.startup-card footer { margin-top: 64px; font-size: 10px; letter-spacing: .2em; color: #777e71; }
+.startup-error { margin-top: 16px; color: #e5ae98; font-size: 12px; line-height: 1.8; }
+.startup-error button { padding: 9px 22px; margin-top: 6px; border: 1px solid #b9a77288; border-radius: 4px; background: #a18b4822; color: #ead9ac; cursor: pointer; font: inherit; }
+.startup-error button:focus-visible { outline: 2px solid #dfc88b; outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .startup-track > div { transition: none; } }

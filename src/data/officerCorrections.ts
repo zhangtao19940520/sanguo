@@ -1,0 +1,21 @@
+/** 历史修正记录，仅供旧存档迁移及回归测试；当前配置在 baye/persons.json，不再由此表覆盖。 */
+export const officerCorrections = [
+  { period: '2', id: 145, name: '于禁', duplicateOf: 28,
+    reason: '同剧本ID28的于禁已在曹操军任职，停用重复未登场槽位。' },
+  { period: '2', id: 182, name: '诸葛亮', birthYear: 181, cityId1: 27,
+    reason: '保留出生年181和襄阳，已过197年登场年，改为198年开局在野。' },
+  { period: '4', id: 13, name: '庞德', birthYear: 167, cityId1: 9,
+    reason: '出生年及天水取自其他剧本的同名记录，改为开局在野。' },
+  { period: '4', id: 15, name: '杨修', birthYear: 175, cityId1: 8,
+    reason: '出生年及北海取自208年剧本的同名记录，改为开局在野。' },
+  { period: '4', id: 102, name: '沙摩柯', birthYear: 203, cityId1: 33,
+    reason: '其他剧本无同名记录；按225年开局22岁反推出生年203，补为武陵在野。此为游戏配置补全。' },
+  { period: '4', id: 103, name: '甘宁', birthYear: 163, cityId1: 29,
+    reason: '出生年及庐江取自208年剧本的同名记录，改为开局在野。' },
+  { period: '4', id: 152, name: '华佗', birthYear: 145, cityId1: 19,
+    reason: '出生年及下邳取自208年剧本的同名记录，改为开局在野。' },
+  { period: '4', id: 153, name: '管辂', birthYear: 160, cityId1: 25,
+    reason: '出生年及成都取自208年剧本的同名记录，改为开局在野。' },
+  { period: '4', id: 174, name: '通宵虫', birthYear: 170, cityId1: 3,
+    reason: '保留出生年170和指定登场城襄平，已过186年登场年，改为开局在野。' },
+] as const;
