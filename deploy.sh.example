@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# 使用方式：cp deploy.sh.example deploy.sh
+# 修改下面的服务器、目录与站点地址后，执行 bash deploy.sh。
+# deploy.sh 已被 Git 忽略，本文件可随仓库提交。
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+
+readonly REMOTE_HOST='deploy@example.com'
+readonly REMOTE_DIR='/mnt/app/projects/sanguo/dist'
+readonly SITE_URL='https://example.com'
+
+if [[ "$REMOTE_HOST" == 'deploy@example.com' || "$SITE_URL" == 'https://example.com' ]]; then
+  printf '请先修改 REMOTE_HOST、REMOTE_DIR 和 SITE_URL，再执行部署。\n' >&2
+  exit 1
+fi
+
+# 先运行 npm ci 安装依赖；构建失败立即退出。
+npm run build
+test -s dist/index.html
+test -s dist/resource-manifest.json
+test -s dist/resource-worker.js
+
+ssh "$REMOTE_HOST" "mkdir -p '$REMOTE_DIR'"
+
+# 仅同步新增或大小、修改时间发生变化的文件。
+# 如需按内容判断变化，可额外添加 --checksum。
+# 远端目录必须专用于构建产物：其中多余的文件会被删除。
+rsync -az --human-readable --progress --delay-updates --delete-delay \
+  ./dist/ "$REMOTE_HOST:$REMOTE_DIR/"
+
+printf '部署完成：%s\n' "$SITE_URL"
