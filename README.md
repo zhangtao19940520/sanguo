@@ -55,7 +55,6 @@ src/
   data/                游戏配置与已生成的运行数据
   engine/              其他保留的规则与战斗实现
   ui/                  其他保留的界面组件
-tests/                 浏览器交互验证页面与辅助代码
 index.html             HTML 入口
 vite.config.ts         开发、构建与测试配置
 tsconfig.json          TypeScript 配置
@@ -65,7 +64,7 @@ tsconfig.json          TypeScript 配置
 
 ## Git 收录范围
 
-根目录 `assets/`、`dist/`、`docs/`、`scripts/`、`outputs/` 不纳入版本控制；依赖目录、构建缓存、浏览器配置和本地工具状态也已忽略。忽略规则不会删除本地文件。
+根目录 `assets/`、`dist/`、`docs/`、`scripts/`、`outputs/`、`tests/` 和 `test/` 不纳入版本控制；依赖目录、构建缓存、浏览器配置和本地工具状态也已忽略。忽略规则不会删除本地文件。
 
 `public/` 和 `src/baye/assets/` 是程序运行必需的素材目录，需要随代码提交。根目录的 `/assets/` 忽略规则不会排除这两个目录。
 

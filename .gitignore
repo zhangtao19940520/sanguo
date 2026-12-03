@@ -4,6 +4,8 @@
 /docs/
 /scripts/
 /outputs/
+/tests/
+/test/
 
 # This integration test requires the excluded local generator and source archive.
 /src/data/baye/dataSources.test.ts
