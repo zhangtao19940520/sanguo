@@ -1,5 +1,6 @@
 import { scenario194 } from '../data/scenario194';
 import { OfficerAvatar } from './OfficerAvatar';
+import { GameTitle } from './GameTitle';
 
 interface MenuProps {
   hasSave: boolean;
@@ -11,7 +12,7 @@ export function Menu({ hasSave, onNew, onContinue }: MenuProps) {
   return (
     <div className="menu">
       <div className="menu-kicker" aria-hidden="true"><span />东汉末年 · 风云再起<span /></div>
-      <h1>三国霸业</h1>
+      <GameTitle />
       <p className="muted">山河为局　·　执子定天下</p>
       <div className="menu-divider" aria-hidden="true"><span>✦</span></div>
       {hasSave && (

@@ -1,5 +1,8 @@
 import type { BattleEvent, Unit } from './types';
 
+export const ATTACK_HIT_PROGRESS = .6;
+export const SKILL_HIT_PROGRESS = .35;
+
 export function troopChanges(event: BattleEvent) {
   if (event.kind === 'attack')
     return [{ id: event.target, amount: event.damage, heal: false }];
@@ -12,7 +15,7 @@ export function playbackArms(units: Unit[], events: BattleEvent[], index: number
   const arms = new Map(units.map(unit => [unit.officerId, unit.arms]));
   for (let i = 0; i <= index && i < events.length; i++) {
     const event = events[i];
-    const hit = event.kind === 'attack' ? 0.6 : 0.35;
+    const hit = event.kind === 'attack' ? ATTACK_HIT_PROGRESS : SKILL_HIT_PROGRESS;
     if (i === index && progress < hit) break;
     for (const change of troopChanges(event)) {
       const before = arms.get(change.id);

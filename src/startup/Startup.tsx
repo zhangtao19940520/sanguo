@@ -39,7 +39,7 @@ export default function Startup() {
     <section className="startup-card" aria-label="游戏资源加载">
       <div className="startup-seal" aria-hidden="true">三国</div>
       <p className="startup-eyebrow">群雄逐鹿 · 静候君临</p>
-      <h1>三国霸业</h1>
+      <h1>新三国霸业</h1>
       <p className="startup-subtitle">一卷山河，待君开局</p>
       <div className="startup-status" role="status" aria-live="polite">
         <span>{error ? '资源加载遇到问题' : progress.phase === 'checking' ? '正在检查本地资源' : progress.phase === 'ready' ? '资源就绪，正在进入游戏' : '正在准备游戏资源'}</span>

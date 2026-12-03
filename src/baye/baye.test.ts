@@ -122,7 +122,7 @@ describe('战略指令与月度结算', () => {
     });
     expect(r.error).toBeNull();
     expect(r.state.cities[city.id].reserve).toBe(1000);
-    expect(r.state.cities[city.id].money).toBe(city.money - 100);
+    expect(r.state.cities[city.id].money).toBe(city.money - 200);
     const a = applyCommand(r.state, {
       kind: 'allocate',
       cityId: city.id,
@@ -455,7 +455,7 @@ describe('长期与恢复边界', () => {
       s.cities.every((c) => c.food >= 0 && c.food <= 65535 && c.reserve >= 0)
     ).toBe(true);
   });
-  it('攻占空城不进入战棋且不产生战损', () => {
+  it('攻占空城不进入战棋且不产生战损，并弹出占领战报', () => {
     const { s, city, officer } = setup(),
       dest = s.cities[city.neighbors[0]],
       old = dest.farming;
@@ -468,10 +468,16 @@ describe('长期与恢复边界', () => {
       targetId: dest.id,
       food: 1,
     });
-    const n = endMonth(a.state);
+    const reports: OrderReport[] = [];
+    const n = endMonth(a.state, reports);
     expect(n.battle).toBeNull();
     expect(n.cities[dest.id].forceId).toBe(1);
     expect(n.cities[dest.id].farming).toBe(old);
+    const report = reports.find(r => r.kind === 'battle' && r.cityId === dest.id && r.officerId === officer.id);
+    expect(report).toMatchObject({ cityName: dest.name, officerName: officer.name, tone: 'good' });
+    expect(report?.text).toContain(`进驻空城${dest.name}`);
+    expect(report?.text).toContain('纳入我方版图');
+    expect(report?.text).toContain('无战斗损失');
   });
   it('损坏存档结构被拒绝', () => {
     expect(validGame({ version: 2, cities: [null] })).toBe(false);

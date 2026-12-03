@@ -1,5 +1,5 @@
 /* ============================================================
-   三国霸业 · 设计令牌（UI 规格 v2）
+   新三国霸业 · 设计令牌（UI 规格 v2）
    风格：现代扁平 + 水墨暗色（一期 Q5 锚点收敛）
    配色：墨黑底 / 宣纸暖白墨 / 金色点缀
    ============================================================ */
@@ -1185,7 +1185,7 @@ input.alloc {
   z-index: -2;
   inset: 0;
   background: linear-gradient(90deg, rgba(14, 20, 17, .9), rgba(14, 20, 17, .68), rgba(14, 20, 17, .9)), url('/maps/tk-map.jpg') center 47% / cover;
-  filter: saturate(.45);
+  filter: saturate(.3) brightness(.88);
 }
 .menu::after {
   content: '';
@@ -1637,4 +1637,49 @@ button.primary:hover:not(:disabled) { background: linear-gradient(135deg, #efdaa
   .citymodal-lite .city-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .picker-footer { flex-direction: column; align-items: stretch; }
   .picker-actions { justify-content: flex-end; }
+}
+
+/* 旧石题字与战场远景分层，宽屏保持独立的景深跨度。 */
+.menu:has(.game-title) { box-sizing: border-box; }
+.menu.baye-menu { background: #141715; }
+.menu:has(.game-title)::after { border-color: #c4a66a99; }
+.menu:has(.game-title) > .menu-kicker { margin-bottom: 5px; }
+.menu h1.game-title {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  flex: 0 0 auto;
+  width: min(700px, 88vw);
+  height: auto;
+  margin: 0 0 -24px;
+  padding: 0;
+  line-height: 0;
+  text-indent: 0;
+  letter-spacing: 0;
+}
+.game-title-crop { position: relative; display: block; overflow: hidden; pointer-events: none; user-select: none; }
+.game-title-crop > img { position: absolute; height: auto; max-width: none; }
+.game-title-logo { width: 100%; top: -22px; }
+.game-title-horizon {
+  position: absolute;
+  z-index: -1;
+  width: min(1420px, 96vw);
+  left: 50%;
+  bottom: -70px;
+  transform: translateX(-50%);
+  opacity: .85;
+}
+.menu:has(.game-title) > button { width: 240px; height: 48px; font-family: var(--font-serif); font-size: 17px; letter-spacing: 3px; }
+ .menu:has(.game-title) > .menu-divider { margin-top: 4px; }
+.menu:has(.game-title) > button.primary { font-weight: 700; }
+@media (max-height: 700px) and (min-width: 601px) {
+  .menu h1.game-title { width: min(640px, 72vw); }
+  .game-title-horizon { width: min(1200px, 94vw); bottom: -24px; }
+  .menu:has(.game-title) { gap: 8px; }
+}
+@media (max-width: 600px) {
+  .menu h1.game-title { width: 88vw; margin-bottom: 0; }
+  .game-title-logo { top: 0; }
+  .game-title-horizon { width: 150vw; bottom: -22px; opacity: .65; }
+  .menu:has(.game-title) > .menu-kicker { font-size: 11px; letter-spacing: 2px; }
 }

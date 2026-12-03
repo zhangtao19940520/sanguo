@@ -1,4 +1,5 @@
 import { CityName } from "./CityName";
+import { GameTitle } from "../ui/GameTitle";
 import { CityHoldings } from "./CityHoldings";
 import { ForceOverview } from "./ForceOverview";
 import { CitySatrap, SatrapBadge, satrapFirst } from "./CitySatrap";
@@ -634,7 +635,7 @@ export default function BayeApp({
         步步高经典 · 当代重制
         <span />
       </div>
-      <h1>三国霸业</h1>
+      <GameTitle />
       <p className="muted">山河为局　·　执子定天下</p>
       <div className="menu-divider">
         <span>✦</span>
@@ -995,8 +996,9 @@ export default function BayeApp({
               </span>
             </div>
           </div>
-          {c?.forceId === state.playerForceId ? (
-            <div className="baye-header-city" aria-label={`${c.name}城池概况`}>
+          <div className="baye-header-city" aria-label={c?.forceId === state.playerForceId ? `${c.name}城池概况` : undefined} aria-hidden={c?.forceId !== state.playerForceId}>
+          {c?.forceId === state.playerForceId && (
+            <>
               <CitySatrap compact officer={cityOfficers.find((o) => o.id === c.satrapId)} />
               <div className="baye-header-city-details">
               <div className="baye-header-city-title"><b>{c.name}</b><CityState state={c.state} /></div>
@@ -1007,8 +1009,9 @@ export default function BayeApp({
                 <span>驻军 <strong>{cityArms.toLocaleString()}</strong> · 预备役 <strong>{c.reserve.toLocaleString()}</strong></span>
               </div>
               </div>
-            </div>
-          ) : <span className="spacer" />}
+            </>
+          )}
+          </div>
           <div className="baye-header-actions">
           <span className="muted baye-queue">
             本月已下令 {state.orders.length}
@@ -1024,10 +1027,10 @@ export default function BayeApp({
           >
             <GameIcon name="calendar" size={18} />结束月份 E
           </button>
-          <button disabled={advancing || state.phase !== "orders" || state.over !== "playing"} onClick={() => setPanel({ kind: "corps" })}><GameIcon name="officer" size={18} />军团</button>
-          <button onClick={() => setPanel({ kind: "forces" })}><GameIcon name="diplomacy" size={18} />势力总览</button>
-          <button onClick={() => setPanel({ kind: "save" })}><GameIcon name="save" size={18} />存档管理</button>
-          <button onClick={() => setPanel({ kind: "settings" })}><GameIcon name="settings" size={18} />菜单</button>
+          <button title="军团" aria-label="军团" disabled={advancing || state.phase !== "orders" || state.over !== "playing"} onClick={() => setPanel({ kind: "corps" })}><GameIcon name="officer" size={18} /><span className="baye-header-action-label">军团</span></button>
+          <button title="势力总览" aria-label="势力总览" onClick={() => setPanel({ kind: "forces" })}><GameIcon name="diplomacy" size={18} /><span className="baye-header-action-label">势力总览</span></button>
+          <button title="存档管理" aria-label="存档管理" onClick={() => setPanel({ kind: "save" })}><GameIcon name="save" size={18} /><span className="baye-header-action-label">存档管理</span></button>
+          <button title="菜单" aria-label="菜单" onClick={() => setPanel({ kind: "settings" })}><GameIcon name="settings" size={18} /><span className="baye-header-action-label">菜单</span></button>
           </div>
         </header>
         <main className="baye-strategy">
@@ -1290,7 +1293,7 @@ export default function BayeApp({
       />}
       {panel?.kind === "about" && (
         <Dialog title="制作群组" onClose={close}>
-          <p>当代三国霸业 · 个人学习重制</p>
+          <p>新三国霸业 · 个人学习重制</p>
           <p className="muted">
             规则依据 iBaye C
             引擎与原版数据。沿用现有武将头像和古典界面，城楼、地形与部队标记采用现代山水舆图风格重新绘制。

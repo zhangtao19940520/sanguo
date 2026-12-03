@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { BATTLE_DEFAULT_ZOOM, battleCamera, battleFrame, battleOverlayTransform, zoomBattleCamera } from './battleCamera';
+import { BATTLE_DEFAULT_ZOOM, battleCamera, battleFrame, battleOverlayTransform, battleWheelZoom, zoomBattleCamera } from './battleCamera';
 
 describe('战场视角', () => {
+  it('滚轮按实际位移缩放，兼容行和页单位，小幅触控板输入不跳变', () => {
+    expect(battleWheelZoom(2, 1, 0, 600)).toBeGreaterThan(1.99);
+    expect(battleWheelZoom(2, 3, 1, 600)).toBeCloseTo(battleWheelZoom(2, 48, 0, 600));
+    expect(battleWheelZoom(2, .1, 2, 600)).toBeCloseTo(battleWheelZoom(2, 60, 0, 600));
+    expect(battleWheelZoom(battleWheelZoom(2, 60, 0, 600), -60, 0, 600)).toBeCloseTo(2);
+    expect(battleWheelZoom(1, 120, 0, 600)).toBe(1);
+    expect(battleWheelZoom(3, -120, 0, 600)).toBe(3);
+  });
   it('攻击演出随可见区域居中，缩放和平移不改变屏幕上的演出尺寸', () => {
     const size = { width: 1100, height: 700 };
     for (const zoom of [1, 2.4, 3]) for (const x of [0, .5, 1]) {

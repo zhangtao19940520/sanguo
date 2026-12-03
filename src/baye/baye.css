@@ -347,6 +347,10 @@
   background: #222c27;
   border-color: #4b56473d;
 }
+/* Keep the first row's border inside the scroll container on hover. */
+.baye-city-list button:hover:not(:disabled) {
+  transform: none;
+}
 .baye-city-list i {
   display: inline-block;
   width: 5px;
@@ -366,20 +370,48 @@
 .baye-city-list button.baye-city-no-idle { background: #202722; border-style: dashed; }
 .baye-city-list-totals { display: grid; gap: 3px; text-align: right; }
 .baye-city-list-totals b { color: #e3d8bc; font-weight: 600; }
-.baye-header-city { display: flex; align-items: center; gap: 14px; flex: 1 1 400px; min-width: 0; max-width: 660px; padding: 5px 14px; border-left: 1px solid #c4a66a40; }
-.baye-header-city > .baye-city-satrap.is-compact { flex-shrink: 0; margin: 0; padding-right: 14px; border-right: 1px solid #c4a66a26; }
+/* Keep the strategy HUD on one stable row, including before city selection. */
+.baye-game .topbar:has(.baye-header-city) { flex-wrap: nowrap; height: 90px; min-height: 90px; box-sizing: border-box; gap: 8px; }
+.baye-header-city { display: flex; align-items: center; gap: 8px; flex: 1 1 330px; min-width: 0; max-width: 660px; height: 64px; box-sizing: border-box; padding: 0 8px; border-left: 1px solid #c4a66a40; }
+.baye-header-city[aria-hidden="true"] { visibility: hidden; }
+.baye-game .topbar:has(.baye-header-city) > .topbar-force { flex-shrink: 0; }
+.baye-header-city > .baye-city-satrap.is-compact { flex-shrink: 0; margin: 0; padding-right: 8px; border-right: 1px solid #c4a66a26; }
 .baye-header-city-details { min-width: 0; }
-.baye-header-city-title { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; font-size: 13px; color: var(--ink-dim); }
-.baye-header-city-title > b { font: 700 18px var(--font-serif); }
-.baye-header-city-stats { display: flex; flex-wrap: wrap; gap: 5px 16px; font-size: 13px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.baye-header-city-title { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; font-size: 12px; color: var(--ink-dim); }
+.baye-header-city-title > b { font: 700 14px var(--font-serif); letter-spacing: 0; white-space: nowrap; }
+.baye-header-city-stats { display: grid; grid-template-columns: repeat(2, max-content); gap: 5px 8px; font-size: 12px; line-height: 1.4; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .baye-header-city-stats > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .baye-header-city-stats strong { color: #e3d8bc; font-weight: 600; }
-.baye-header-actions { display: flex; align-items: center; justify-content: flex-end; flex: 0 0 auto; flex-wrap: wrap; gap: 10px; margin-left: auto; max-width: 100%; }
+.baye-header-actions { display: flex; align-items: center; justify-content: flex-end; flex: 0 0 auto; flex-wrap: nowrap; gap: 8px; margin-left: auto; }
 .baye-header-actions > button { flex-shrink: 0; white-space: nowrap; }
 .baye-game .baye-header-actions .baye-queue { display: inline; white-space: nowrap; }
+@media (max-width: 1700px) {
+  .baye-game .topbar:has(.baye-header-city) .topbar-stat,
+  .baye-game .baye-header-actions .baye-queue { display: none; }
+}
 @media (max-width: 1400px) {
-  .baye-game .topbar:has(.baye-header-city) { flex-wrap: wrap; }
-  .baye-header-city { order: 1; flex-basis: 100%; max-width: none; border-left: 0; border-top: 1px solid #c4a66a26; padding: 8px 0 2px; }
+  .baye-header-action-label { display: none; }
+  .baye-header-actions > button:not(.primary) { padding-inline: 10px; }
+  .baye-header-actions > button:not(.primary) > .baye-icon { margin-right: 0; }
+}
+@media (max-width: 1100px) {
+  .baye-header-city > .baye-city-satrap.is-compact { display: none; }
+  .baye-header-city-stats { grid-template-columns: max-content; }
+  .baye-header-city-stats > span:nth-child(n + 3) { display: none; }
+}
+@media (max-width: 850px) {
+  .baye-game .topbar:has(.baye-header-city) > b { font-size: 16px; }
+  .baye-game .topbar:has(.baye-header-city) > .topbar-force > .avatar,
+  .baye-game .topbar:has(.baye-header-city) > .topbar-force > .avatar-fallback { display: none; }
+  .baye-header-actions { gap: 4px; }
+  .baye-header-actions > button { font-size: 12px; padding-inline: 6px; }
+  .baye-header-actions > button:not(.primary) { padding-inline: 6px; }
+}
+@media (max-width: 600px) {
+  .baye-game .topbar:has(.baye-header-city) > .topbar-force,
+  .baye-header-city-title > .baye-state-badge,
+  .baye-header-city-stats { display: none; }
+  .baye-header-city { padding-inline: 4px; }
 }
 .baye-city-summary {
   display: flex;
@@ -1296,29 +1328,43 @@
   background: linear-gradient(120deg, #4a4930, #25372c);
   border-color: #c5aa69aa;
 }
-.baye-troop-legend {
+.baye-troop-matchups {
   flex-shrink: 0;
   border-top: 1px solid var(--line);
   padding-top: 10px;
   color: #c7cbb2;
   font-size: 13px;
 }
-.baye-troop-legend summary {
+.baye-troop-matchups summary {
   cursor: pointer;
   padding: 5px 0;
 }
-.baye-troop-legend > div {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px 5px;
-  padding-top: 10px;
+.baye-troop-matchups p {
+  margin: 8px 0;
+  line-height: 1.65;
 }
-.baye-troop-legend > div > span {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  gap: 5px;
+.baye-troop-matchups table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
+.baye-troop-matchups caption {
+  padding: 4px 0 8px;
+  text-align: left;
+  color: #b6bca8;
+}
+.baye-troop-matchups th,
+.baye-troop-matchups td {
+  padding: 6px 0;
+  border: 1px solid #ae915d33;
+  text-align: center;
+}
+.baye-troop-matchups th { color: #e1c891; font-weight: 500; }
+.baye-troop-matchups td.is-strong { color: #f4d18b; background: #c7a35d18; }
+.baye-troop-matchups td.is-weak { color: #a8bfb9; background: #8aaea312; }
+.baye-troop-matchups .muted { font-size: 11px; }
 .baye-unit-command-menu {
   position: absolute;
   z-index: 5;
@@ -3105,6 +3151,14 @@ button > .baye-icon { margin-right: 7px; }
 .baye-attack-range-key { display: block; margin-bottom: 8px; color: #e3c38e; line-height: 1.7; }
 .baye-skill-name { display: inline-flex; align-items: center; gap: 7px; }
 .baye-skill-icon { flex-shrink: 0; vertical-align: middle; }
+.baye-skills { grid-template-columns: 1fr; }
+.baye-skill-row { display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 5px; align-items: center; }
+.baye-skills .baye-skill-help { display: flex; justify-content: center; align-items: center; padding: 0; min-height: 30px; height: 30px; color: #cdb57e; background: transparent; border-color: #bca06855; }
+.baye-skill-help:focus-visible { outline: 2px solid #dec797; outline-offset: 2px; }
+.baye-skill-description { position: fixed; z-index: 10000; box-sizing: border-box; width: min(276px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; pointer-events: none; padding: 13px 15px; color: #e4d7b5; background: #1d302bf7; border: 1px solid #b99e65; border-radius: 4px; box-shadow: 0 8px 25px #07150d88; font: 13px/1.65 var(--font-serif, serif); }
+.baye-skill-description b { display: block; font-size: 16px; color: #edd39a; }
+.baye-skill-description span, .baye-skill-description small { display: block; color: #c7b98e; }
+.baye-skill-description p { margin: 7px 0 0; }
 .baye-skill-target-key { display: flex; align-items: flex-start; gap: 7px; }
 
 /* 城市名右上角的规模标签，预留宽度以免遮住后续文字。 */
@@ -3173,3 +3227,271 @@ button > .baye-icon { margin-right: 7px; }
 .baye-save-slot > .baye-save-slot-hit:focus-visible { outline: 2px solid #d3bd8c; outline-offset: 2px; }
 .baye-save-slot > .baye-save-slot-hit:disabled { cursor: default; opacity: 1; }
 .baye-save-slot > .baye-save-buttons { position: relative; z-index: 2; width: auto; max-width: none; padding: 0; border: 0; margin-left: auto; }
+
+/* 烟岚青墨：淡绢山水与深青铜控件，保持地图信息优先。 */
+.baye-map-shell { background: #101413; }
+.baye-map-shell.is-ready { background: #d7d8c9; }
+.baye-game .topbar {
+  background: #1c2b26;
+  border-bottom-color: #b79b62a6;
+  box-shadow: inset 0 -3px #17241f, inset 0 -4px #b79b6238;
+}
+.baye-map-legend {
+  color: #cfc3a0;
+  background: #1b2c27f2;
+  border: 1px solid #bfa368aa;
+  box-shadow: 0 2px 8px #24322c28, inset 0 0 0 3px #1b2c27, inset 0 0 0 4px #bfa36855;
+}
+.baye-map-legend b { color: #e1c891; }
+.baye-map-legend button {
+  color: #decca3;
+  background: #29372c;
+  border-color: #ad955d70;
+}
+.baye-map-legend button:hover:not(:disabled) { color: #fff0c5; background: #3b4634; border-color: #d7bc7d; }
+.baye-map-zoom { border-color: #ad955d55; }
+.baye-map-legend-toggle:focus-visible { outline-color: #eed08e; }
+.baye-minimap { background: #1d2d26; border-color: #b49a65; box-shadow: 0 3px 12px #23332d38; }
+.baye-minimap button { background: #23342b; color: #e1c891; border-bottom: 1px solid #b49a6566; }
+.baye-minimap svg { border-color: #b49a6566; }
+.baye-sidebar {
+  position: relative;
+  isolation: isolate;
+  background: #1a2b24;
+  border-left-color: #b49a6599;
+  box-shadow: inset 3px 0 #16251f, inset 4px 0 #b49a6544;
+}
+.baye-sidebar::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 15% 0 0;
+  background: url('./assets/sidebar-ink-landscape.png') center bottom / 100% auto no-repeat;
+  opacity: .7;
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  .baye-strategy {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(230px, 1fr) minmax(150px, 34%);
+  }
+  .baye-sidebar {
+    padding: 10px 14px;
+    gap: 8px;
+    border-left: 0;
+    border-top: 1px solid #b49a6577;
+    box-shadow: none;
+  }
+  .baye-sidebar .baye-panel-title { padding-bottom: 6px; font-size: 17px; }
+  .baye-map-legend { box-sizing: border-box; max-width: calc(100% - 16px); flex-wrap: wrap; }
+}
+
+/* 独立九宫格饰框：角上的回纹保持比例，长边只延展直线。 */
+.baye-game .topbar,
+.baye-sidebar,
+.baye-footer { position: relative; }
+.baye-game .topbar::before,
+.baye-sidebar::after,
+.baye-footer::before,
+.baye-minimap::after,
+.baye-map-legend::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  z-index: 3;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-image: url('./assets/bronze-fret-frame-v2.png') 128 / 32px / 0 stretch;
+  pointer-events: none;
+}
+.baye-game .topbar { padding-left: 28px; padding-right: 28px; }
+.baye-sidebar { padding-left: 22px; padding-right: 22px; }
+.baye-footer {
+  box-sizing: border-box;
+  min-height: 38px;
+  height: auto;
+  padding: 7px 30px;
+  border-top-color: #b49a6577;
+}
+.baye-footer::before { border-image-width: 20px; }
+@media (max-width: 600px) {
+  .baye-game .topbar { padding-left: 18px; padding-right: 18px; }
+  .baye-sidebar { padding-left: 16px; padding-right: 16px; }
+  .baye-game .topbar::before,
+  .baye-sidebar::after { border-image-width: 20px; }
+  .baye-footer { padding-left: 22px; padding-right: 22px; font-size: 10px; }
+}
+
+/* 小地图沿用同一组纹样，以较小角饰避开标题与定位画面。 */
+.baye-minimap::after { border-image-width: 18px; }
+.baye-minimap > button { padding-left: 18px; padding-right: 18px; }
+
+.baye-map-legend::after { border-image-width: 20px; }
+
+/* 旧绢、青墨与暖灰城墙之间保留冷暖层次。 */
+.baye-game .topbar { background: #202d27; }
+.baye-sidebar { background-color: #1e2d26; }
+.baye-footer { background: #1c2a24; }
+.baye-map-standards .baye-flag-cloth { filter: saturate(.75); }
+
+/* 大地图90px顶栏为选城概况留白，350px情报栏沿用旧金回纹。 */
+.baye-game .topbar,
+.baye-sidebar,
+.baye-map-legend,
+.baye-minimap,
+.baye-footer { font-family: var(--font-serif); }
+.baye-game .topbar:has(.baye-header-city) { height: 90px; min-height: 90px; }
+.baye-header-city { height: 70px; }
+.baye-game .topbar > b { font-size: 23px; }
+.baye-game .baye-header-actions > button { font-family: var(--font-serif); font-size: 15px; height: 36px; }
+.baye-game .topbar:has(.baye-header-city[aria-hidden="true"]) > .baye-header-city {
+  flex: 0 0 0;
+  max-width: 0;
+  padding: 0;
+  border: 0;
+}
+.baye-sidebar > .baye-sidebar-content > .baye-panel-title { font-size: 22px; }
+.baye-map-legend { top: 22px; }
+.baye-map-legend b { font-size: 22px; }
+.baye-game .topbar::before,
+.baye-sidebar::after,
+.baye-map-legend::after { border-image-width: 32px; }
+.baye-minimap::after { border-image-width: 24px; }
+.baye-footer::before { border-image-width: 32px; }
+.baye-footer { min-height: 62px; font-size: 13px; }
+@media (min-width: 1201px) {
+  .baye-strategy { grid-template-columns: minmax(0, 1fr) 350px; }
+  .baye-game .topbar:has(.baye-header-city[aria-hidden="true"]) .topbar-stat { display: flex; }
+  .baye-game .topbar:has(.baye-header-city[aria-hidden="true"]) .baye-queue { display: inline; }
+}
+@media (max-width: 600px) {
+  .baye-game .topbar:has(.baye-header-city) { height: 90px; min-height: 90px; }
+  .baye-game .topbar > b { font-size: 16px; }
+  .baye-game .topbar::before,
+  .baye-sidebar::after,
+  .baye-map-legend::after { border-image-width: 24px; }
+  .baye-minimap::after { border-image-width: 20px; }
+  .baye-footer::before { border-image-width: 24px; }
+  .baye-footer { min-height: 42px; font-size: 10px; }
+  .baye-map-legend { top: 8px; }
+  .baye-map-legend b { font-size: 16px; }
+}
+
+@media (min-width: 1201px) {
+  .baye-sidebar { padding-top: 24px; }
+  .baye-sidebar > .baye-sidebar-content > .baye-panel-title { font-size: 24px; letter-spacing: 2px; }
+  .baye-map-legend { padding-inline: 18px; }
+  .baye-map-legend b { font-size: 24px; letter-spacing: 2px; }
+  .baye-map-zoom > span { min-width: 52px; }
+  .baye-map-zoom button { width: 28px; }
+}
+
+/* 战场沿用烟岚青墨：方格规则保持正交，军令随部队浮动。 */
+.baye-battle .topbar { min-height: 76px; height: 76px; flex: 0 0 auto; gap: 18px; }
+.baye-battle .topbar button { font-family: var(--font-serif); font-size: 14px; }
+.baye-battle-layout { grid-template-columns: minmax(0, 1fr) 350px; background: #101413; }
+.baye-battle .baye-board { background: #101413; }
+.baye-battle-layout.is-ready,
+.baye-battle .baye-battle-layout.is-ready .baye-board { background: #c8c8b7; }
+.baye-battle-panel {
+  position: relative; isolation: isolate; gap: 20px; padding: 25px 24px 22px;
+  background: #1e2d26; border-left: 1px solid #b49a6599;
+  box-shadow: inset 3px 0 #16251f, inset 4px 0 #b49a6544;
+  font-family: var(--font-serif);
+}
+.baye-battle-panel::before {
+  content: ''; position: absolute; inset: 40% 0 0; z-index: -1; pointer-events: none;
+  background: url('./assets/sidebar-ink-landscape.png') center bottom / 100% auto no-repeat; opacity: .65;
+}
+.baye-battle-panel::after,
+.baye-battle-minimap::after,
+.baye-battle-map-tools::after {
+  content: ''; position: absolute; inset: -3px; z-index: 3; box-sizing: border-box;
+  border: 1px solid transparent;
+  border-image: url('./assets/bronze-fret-frame-v2.png') 128 / 32px / 0 stretch;
+  pointer-events: none;
+}
+.baye-battle-panel > .baye-panel-title { font-size: 24px; letter-spacing: 1px; padding-bottom: 18px; flex-shrink: 0; }
+.baye-battle-panel > .baye-panel-title small { font-size: 12px; letter-spacing: 0; }
+.baye-battle-panel .baye-general { gap: 15px; }
+.baye-battle-panel .baye-general .avatar { border: 1px solid #b49a6588; border-radius: 2px; }
+.baye-battle-panel .baye-general h3 { font-size: 25px; }
+.baye-battle-panel .baye-general span { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.baye-battle-panel .baye-stats { gap: 13px 16px; }
+.baye-battle-panel .baye-stats > span { flex-direction: row; align-items: center; justify-content: space-between; }
+.baye-battle-panel .baye-stats b { font-size: 17px; }
+.baye-battle-panel .baye-terrain-defense { background: #283a2c66; border-color: #b49a6555; }
+.baye-battle-panel .baye-unit-list { max-height: 100px; }
+.baye-battle-panel .baye-troop-matchups { font-size: 12px; }
+.baye-battle-troop-icon { display: inline-block; flex: none; vertical-align: middle; }
+.baye-battle-log { margin-top: 0; min-height: 95px; max-height: 180px; border-color: #bfa36866; }
+.baye-battle-log h3 { font: 21px var(--font-serif); color: #e1c891; margin: 15px 0 12px; }
+.baye-battle-log p { padding-bottom: 8px; border-bottom: 1px solid #bfa36822; color: #d2cbb3; }
+.baye-battle-map-tools { left: 16px; top: 18px; padding: 8px 12px; background: #1e2d26f2; font-family: var(--font-serif); }
+.baye-battle-map-tools::after { border-image-width: 20px; }
+.baye-battle-map-tools button { min-height: 30px; font-family: inherit; }
+.baye-battle-minimap { left: 12px; right: auto; width: min(210px, 23vw, 25vh); border-radius: 0; overflow: visible; }
+.baye-battle-minimap::after { border-image-width: 24px; }
+.baye-battle-minimap-heading { padding: 9px 16px; font: 14px var(--font-serif); color: #e1c891; background: #1e2d26; }
+.baye-battle-minimap-legend { font-family: var(--font-serif); }
+.baye-battle .baye-footer { min-height: 60px; padding: 10px 24px; font: 12px var(--font-serif); }
+.baye-unit-command-menu { background: #203129f5; border-color: #b49a65aa; }
+@media (max-width: 1200px) {
+  .baye-battle-layout { grid-template-columns: minmax(0, 1fr) 300px; }
+  .baye-battle-panel { padding: 20px 18px; gap: 14px; }
+  .baye-battle .topbar { gap: 10px; }
+  .baye-battle .topbar > b { font-size: 20px; }
+  .baye-battle .topbar > span:not(.spacer) { font-size: 12px; }
+  .baye-battle .topbar button { padding-inline: 9px; font-size: 12px; }
+}
+@media (max-width: 900px) {
+  .baye-battle-layout { grid-template-columns: minmax(0, 1fr) 260px; }
+  .baye-battle-panel { padding: 16px; gap: 12px; }
+  .baye-battle-panel > .baye-panel-title { font-size: 20px; padding-bottom: 12px; }
+  .baye-battle-panel .baye-stats > span { flex-direction: column; align-items: flex-start; }
+  .baye-battle .topbar { height: auto; min-height: 76px; flex-wrap: wrap; padding-block: 10px; gap: 8px; }
+}
+@media (max-width: 600px) {
+  .baye-battle-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(240px, 1fr) minmax(160px, 37%); }
+  .baye-battle-panel { border-top: 1px solid #b49a6577; border-left: 0; padding: 14px 18px; }
+  .baye-battle-panel::after { border-image-width: 24px; }
+  .baye-battle-panel > .baye-panel-title { font-size: 18px; }
+  .baye-battle-panel .baye-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .baye-battle-minimap { width: 104px; bottom: 8px; left: 8px; }
+  .baye-battle-minimap-heading { font-size: 11px; padding: 5px 10px; }
+  .baye-battle-minimap-legend { display: none; }
+  .baye-battle-map-tools { left: 8px; top: 8px; padding: 5px 8px; gap: 4px; }
+  .baye-battle-map-tools button { padding-inline: 6px; min-height: 26px; font-size: 11px; }
+  .baye-battle .baye-footer { min-height: 48px; padding: 7px 18px; font-size: 10px; }
+}
+.baye-battle-minimap-map { position: relative; aspect-ratio: 1; overflow: hidden; }
+.baye-battle-minimap-map > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.baye-battle-minimap-map > svg { position: relative; }
+@media (min-width: 1201px) {
+  .baye-battle .topbar > b { font-size: 28px; }
+  .baye-battle .topbar > span:not(.spacer) { font-size: 15px; }
+}
+@media (max-width: 900px) {
+  .baye-battle-panel .baye-general > .avatar { width: auto; height: 72px; max-width: 72px; }
+}
+.baye-battle-minimap-map > canvas { box-shadow: none; border-radius: 0; }
+/* 军令随部队弹出，右栏保留情报；窄屏边缘由定位逻辑自动避让。 */
+.baye-unit-command-menu .baye-orders-grid button { min-height: 40px; font-family: var(--font-serif); }
+.baye-battle-panel .baye-general { padding-top: 4px; }
+.baye-unit-command-menu { width: 238px; max-width: calc(100% - 24px); border-radius: 3px; font-family: var(--font-serif); }
+.baye-unit-command-menu::after {
+  content: ''; position: absolute; inset: -1px; box-sizing: border-box; pointer-events: none;
+  border: 1px solid transparent;
+  border-image: url('./assets/bronze-fret-frame-v2.png') 128 / 20px / 0 stretch;
+}
+@media (max-width: 600px) {
+  .baye-unit-command-menu { width: 156px; padding: 9px; }
+  .baye-unit-command-menu .baye-orders-grid { gap: 5px; }
+  .baye-unit-command-menu .baye-orders-grid button { min-height: 36px; font-size: 11px; padding: 4px 2px; gap: 3px; }
+  .baye-unit-command-menu .baye-orders-grid .baye-icon { width: 14px; height: 14px; }
+  .baye-unit-command-menu .baye-command-menu-head { gap: 4px; padding-bottom: 7px; margin-bottom: 7px; }
+  .baye-unit-command-menu .baye-command-menu-head b { font-size: 15px; }
+  .baye-unit-command-menu .baye-command-menu-head small { font-size: 10px; }
+  .baye-unit-command-menu .baye-menu-back { min-height: 28px; font-size: 11px; }
+}

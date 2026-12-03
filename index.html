@@ -4,10 +4,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <title>三国霸业</title>
+    <meta name="theme-color" content="#101413" />
+    <!-- 首屏底色不依赖脚本和外部样式，避免加载期间露出默认背景。 -->
+    <style>
+      html,
+      body,
+      #root {
+        margin: 0;
+        min-height: 100%;
+        background: #101413;
+        color: #ead9ac;
+      }
+      html { height: 100%; color-scheme: dark; }
+      body,
+      #root { min-height: 100vh; min-height: 100dvh; }
+    </style>
+    <title>新三国霸业</title>
   </head>
   <body>
-    <div id="root"><div style="min-height:100dvh;display:grid;place-items:center;background:#101413;color:#ead9ac;font-family:serif;text-align:center"><div><h1 style="letter-spacing:.18em;font-size:42px">三国霸业</h1><p style="font-size:13px;color:#a5aa9d">正在准备游戏，静候君临……</p></div></div></div>
+    <div id="root"><div style="min-height:100dvh;display:grid;place-items:center;background:#101413;color:#ead9ac;font-family:serif;text-align:center"><div><h1 style="letter-spacing:.18em;font-size:42px">新三国霸业</h1><p style="font-size:13px;color:#a5aa9d">正在准备游戏，静候君临……</p></div></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

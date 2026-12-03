@@ -32,7 +32,10 @@ export function resourceManifest(): Plugin {
       server.middlewares.use((req, res, next) => {
         if (req.url?.split('?')[0] !== `${base}resource-manifest.json`) return next();
         const entries = publicEntries();
-        entries.push(entry(`${base}src/baye/assets/world-atlas.webp`, readFileSync(resolve(root, 'src/baye/assets/world-atlas.webp'))));
+        for (const file of ['world-atlas-mist-v2.png', 'citadel-small-v2.png', 'citadel-medium-v2.png', 'citadel-large-v2.png', 'sidebar-ink-landscape.png', 'menu-stone-logo-v2.png', 'menu-battlefield-horizon.png', 'bronze-fret-frame-v2.png', 'battle-ink-ground-v1.png', 'battle-ink-scenery-v1.png', 'battle-ink-forest-v1.png']) {
+          const path = `src/baye/assets/${file}`;
+          entries.push(entry(`${base}${path}`, readFileSync(resolve(root, path))));
+        }
         res.setHeader('Content-Type', 'application/json');
         res.setHeader('Cache-Control', 'no-store');
         res.end(JSON.stringify(entries));

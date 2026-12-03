@@ -240,10 +240,11 @@ function attr(b: Battle, u: Unit, def = false) {
   n = Math.floor(n * modifiers.attack);
   return def ? Math.floor(n * modifiers.terrainDefence) : n;
 }
+export const attackPower = (b: Battle, u: Unit) => attr(b, u);
 export const defence = (b: Battle, u: Unit) => attr(b, u, true);
 export function damage(b: Battle, u: Unit, t: Unit) {
   const base = Math.floor(
-    (attr(b, u) / Math.max(1, attr(b, t, true))) * Math.floor(u.arms / 8)
+    (attackPower(b, u) / Math.max(1, defence(b, t))) * Math.floor(u.arms / 8)
   );
   return sat(Math.floor(base * data.constants.subdue[u.type][t.type]) + 10);
 }
@@ -305,6 +306,17 @@ export function skillError(
   if (!inRange(u, t, sk.range_9x9.flat(), 9)) return "目标不在技能范围";
   return null;
 }
+function skillSuccessRoll(u: Pick<Unit, 'iq' | 'level'>, t: Pick<Unit, 'iq' | 'level'>) {
+  return { maximum: t.iq + t.level + 24, threshold: Math.floor((u.iq + u.level + 5) / 2) };
+}
+/** Exact probability over the inclusive integer roll used by settlement. No RNG consumed. */
+export function skillSuccessChance(u: Pick<Unit, 'iq' | 'level'>, t: Pick<Unit, 'iq' | 'level'>, id: number) {
+  if (id === 22 || id === 30) return 1;
+  const { maximum, threshold } = skillSuccessRoll(u, t);
+  return Math.max(0, Math.min(maximum + 1, threshold + 1)) / (maximum + 1);
+}
+export const formatSkillChance = (chance: number) => `${Math.round(chance * 1000) / 10}%`;
+
 function skill(b: Battle, u: Unit, id: number, t?: Unit, ev?: BattleEvent[]) {
   const sk = data.skills.find((s) => s.id === id)!;
   u.mp -= sk.ef.useMp;
@@ -312,7 +324,7 @@ function skill(b: Battle, u: Unit, id: number, t?: Unit, ev?: BattleEvent[]) {
     b.weather = randInt(b, 1, 5);
     u.experience = (u.experience + 8) % 256;
     b.logs.push(`${u.name}施展天变`);
-    ev?.push({ kind: "skill", actor: u.officerId, skill: id, failed: false, deltas: [] });
+    ev?.push({ kind: "skill", actor: u.officerId, skill: id, failed: false, deltas: [], weather: b.weather });
     expEvent(b, u, 8, ev);
     return;
   }
@@ -320,16 +332,17 @@ function skill(b: Battle, u: Unit, id: number, t?: Unit, ev?: BattleEvent[]) {
     b.intelligence = true;
     u.experience = (u.experience + 8) % 256;
     b.logs.push(`${u.name}侦知敌军粮草`);
-    ev?.push({ kind: "skill", actor: u.officerId, skill: id, failed: false, deltas: [] });
+    ev?.push({ kind: "skill", actor: u.officerId, skill: id, failed: false, deltas: [], intelligence: true });
     expEvent(b, u, 8, ev);
     return;
   }
   if (!t) return;
+  const { maximum, threshold } = skillSuccessRoll(u, t);
   if (
-    randInt(b, 0, t.iq + t.level + 24) > Math.floor((u.iq + u.level + 5) / 2)
+    randInt(b, 0, maximum) > threshold
   ) {
     b.logs.push(`${u.name}施展${sk.name}失败`);
-    ev?.push({ kind: "skill", actor: u.officerId, skill: id, failed: true, deltas: [] });
+    ev?.push({ kind: "skill", actor: u.officerId, target: t.officerId, skill: id, failed: true, deltas: [] });
     return;
   }
   if (id === 27) {
@@ -364,6 +377,7 @@ function skill(b: Battle, u: Unit, id: number, t?: Unit, ev?: BattleEvent[]) {
       kind: "skill",
       actor: u.officerId,
       skill: id,
+      target: t.officerId,
       failed: false,
       deltas: [{ id: t.officerId, amount: beforeArms - t.arms, heal: false }],
     });
@@ -388,6 +402,9 @@ function skill(b: Battle, u: Unit, id: number, t?: Unit, ev?: BattleEvent[]) {
       )
         targets.push(p);
   const deltas: { id: number; amount: number; heal: boolean }[] = [];
+  const stateChanges: { id: number; from: number; to: number }[] = [];
+  const foodSide = u.side === 0 ? 1 : 0;
+  const foodBefore = b.food[foodSide];
   const defeated: number[] = [];
   let gained = 0;
   for (const p of targets) {
@@ -406,6 +423,7 @@ function skill(b: Battle, u: Unit, id: number, t?: Unit, ev?: BattleEvent[]) {
     p.arms =
       sk.ef.aim & 1 ? Math.min(capacity(p), p.arms + hurt) : sat(p.arms - hurt);
     if (p.state !== 8) p.state = p.arms ? sk.ef.state : 8;
+    if (p.state !== beforeState) stateChanges.push({ id: p.officerId, from: beforeState, to: p.state });
     if (p.state === 8 && beforeState !== 8) defeated.push(p.officerId);
     b.food[u.side === 0 ? 1 : 0] = sat(b.food[u.side === 0 ? 1 : 0] - burn);
     gained += exp(u, p, Math.abs(before - p.arms));
@@ -422,7 +440,8 @@ function skill(b: Battle, u: Unit, id: number, t?: Unit, ev?: BattleEvent[]) {
       }`
     );
   }
-  ev?.push({ kind: "skill", actor: u.officerId, skill: id, failed: false, deltas });
+  ev?.push({ kind: "skill", actor: u.officerId, target: t.officerId, skill: id, failed: false, deltas,
+    stateChanges, foodLoss: { side: foodSide, amount: foodBefore - b.food[foodSide] } });
   expEvent(b, u, gained, ev);
   for (const id of defeated) ev?.push({ kind: "defeat", unit: id });
 }

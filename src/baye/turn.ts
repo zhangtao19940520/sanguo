@@ -386,11 +386,14 @@ export function resume(s: Game, reports?: OrderReport[], income?: IncomeEntry[],
       c.forceId = o.forceId;
       for (const id of o.officerIds ?? [o.officerId])
         s.officers.find((p) => p.id === id)!.cityId = c.id;
-      const text = `${ruler(s, o.forceId)?.name}进驻空城${c.name}。`;
+      const playerCapture = o.forceId === s.playerForceId;
+      const text = playerCapture
+        ? `${first.name}率军进驻空城${c.name}，已将${c.name}纳入我方版图。本次未发生战斗，无战斗损失。`
+        : `${ruler(s, o.forceId)?.name}进驻空城${c.name}。`;
       addLog(s, text);
-      if (o.forceId !== s.playerForceId) reports?.push({
+      reports?.push({
         officerId: first.id, officerName: first.name, kind: 'battle',
-        cityId: c.id, cityName: c.name, text, tone: 'info',
+        cityId: c.id, cityName: c.name, text, tone: playerCapture ? 'good' : 'info',
       });
       continue;
     }

@@ -1,0 +1,30 @@
+.baye-battle-day-transition {
+  --season-color: #ead3a1;
+  --season-glow: #425447;
+  --season-bg: #101b17;
+  animation: baye-battle-day-curtain 2s ease both;
+}
+.baye-battle-day-transition .baye-season-copy { animation: baye-battle-day-reveal 2s ease both; }
+.baye-battle-day-transition .baye-season-orbit,
+.baye-battle-day-transition .baye-season-landscape i,
+.baye-battle-day-transition .baye-season-progress span { animation-duration: 2s; }
+.baye-battle-day-number { display: flex; align-items: baseline; justify-content: center; gap: 22px; margin: 10px 0; }
+.baye-battle-day-number strong { font-size: clamp(110px, 24vmin, 220px); line-height: 1.2; font-weight: 700; text-shadow: 0 8px 50px #0004; }
+.baye-battle-day-number > span { font-size: clamp(22px, 4vmin, 38px); }
+.baye-season-copy .baye-battle-day-weather { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: clamp(14px, 2.7vmin, 19px); letter-spacing: .12em; }
+.baye-battle-day-weather-icon { display: grid; place-items: center; flex: none; width: 76px; height: 76px; border: 1px solid #ead3a144; border-radius: 50%; background: #101b1780; }
+.baye-battle-day-weather-copy { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.baye-battle-day-weather-copy small { font-size: 12px; opacity: .7; }
+.baye-battle-day-weather-copy strong { font-size: 26px; font-weight: 400; }
+/* The curtain is opaque immediately, covering the new day's first paint. */
+@keyframes baye-battle-day-curtain { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes baye-battle-day-reveal { 0% { opacity: 0; transform: translateY(14px); } 20%, 85% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-8px); } }
+@media (max-height: 500px) {
+  .baye-battle-day-number { margin: 4px 0; }
+  .baye-battle-day-number strong { font-size: 90px; }
+  .baye-battle-day-weather-icon { width: 56px; height: 56px; }
+  .baye-battle-day-weather-icon > svg { width: 48px; height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .baye-battle-day-transition, .baye-battle-day-transition * { animation: none; }
+}

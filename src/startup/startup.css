@@ -14,6 +14,8 @@
 .startup-hint { min-height: 36px; color: #91968a; font-size: 12px; line-height: 1.8; margin: 24px 0 0; }
 .startup-card footer { margin-top: 64px; font-size: 10px; letter-spacing: .2em; color: #777e71; }
 .startup-error { margin-top: 16px; color: #e5ae98; font-size: 12px; line-height: 1.8; }
-.startup-error button { padding: 9px 22px; margin-top: 6px; border: 1px solid #b9a77288; border-radius: 4px; background: #a18b4822; color: #ead9ac; cursor: pointer; font: inherit; }
+.startup-error button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 36px; height: auto; padding: 8px 18px; margin-top: 6px; border: 1px solid #b9a7724d; border-radius: 4px; background: #a18b4810; color: #d7cfb7; cursor: pointer; font-family: inherit; font-size: 12px; line-height: 1.5; letter-spacing: .04em; }
+.startup-error button:hover:not(:disabled) { background: #a18b4822; border-color: #b9a77288; color: #ead9ac; transform: none; box-shadow: none; }
+.startup-error button:active:not(:disabled) { background: #a18b4830; transform: none; box-shadow: none; }
 .startup-error button:focus-visible { outline: 2px solid #dfc88b; outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) { .startup-track > div { transition: none; } }

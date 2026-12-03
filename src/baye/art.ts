@@ -537,52 +537,51 @@ function drawReferenceBattlefield(c: Ctx, map: number[][], size: number, art: Ba
   const width = map[0].length * size, height = map.length * size;
   c.fillStyle = battleTexturePattern(c, art.grass);
   c.fillRect(0, 0, width, height);
-  // Plain cells use a soft dirt wash, rather than a road painted through blocked cells.
-  const earth = document.createElement('canvas');
-  earth.width = earth.height = 384;
-  const e = earth.getContext('2d')!;
-  e.scale(4, 4);
-  e.fillStyle = battleTexturePattern(e, art.earth);
-  e.fillRect(0, 0, 96, 96);
-  e.globalCompositeOperation = 'destination-in';
-  const fade = e.createRadialGradient(48, 48, 6, 48, 48, 48);
-  fade.addColorStop(0, '#0009');
-  fade.addColorStop(1, '#0000');
-  e.fillStyle = fade;
-  e.fillRect(0, 0, 96, 96);
+  // Continuous textures share one origin; grid cells choose terrain, never decorative roads.
+  c.fillStyle = battleTexturePattern(c, art.earth);
   for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) {
-    if (terrainKind(map[y][x]) !== 1) continue;
-    c.save();
-    const mask = c.createRadialGradient((x + .5) * size, (y + .5) * size, 0, (x + .5) * size, (y + .5) * size, size * .8);
-    mask.addColorStop(0, '#c3a05a90');
-    mask.addColorStop(1, '#c3a05a00');
-    c.fillStyle = mask;
-    c.fillRect((x - .3) * size, (y - .3) * size, size * 1.6, size * 1.6);
-    c.drawImage(earth, (x - .3) * size, (y - .3) * size, size * 1.6, size * 1.6);
-    c.restore();
+    if (terrainKind(map[y][x]) === 1) c.fillRect(x * size, y * size, size, size);
   }
   const water = waterContour(map, size);
   c.save();
-  c.strokeStyle = '#253c22aa';
-  c.lineWidth = 5;
-  c.stroke(water);
-  c.strokeStyle = '#d7c486';
+  c.strokeStyle = '#5a6c6090';
   c.lineWidth = 2;
   c.stroke(water);
+  c.strokeStyle = '#d6d0b5';
+  c.lineWidth = .8;
+  c.stroke(water);
   c.clip(water, 'evenodd');
-  c.fillStyle = battleTexturePattern(c, art.water);
+  c.fillStyle = battleTexturePattern(c, art.water, 288);
   c.fillRect(0, 0, width, height);
-  c.strokeStyle = '#b7ddd681';
+  c.strokeStyle = '#dedbc050';
   c.lineWidth = 2;
   c.stroke(water);
   c.restore();
-  // Paint in row order so the foreground of a grove overlaps its northern edge.
-  for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) {
-    const kind = terrainKind(map[y][x]), sprite = art.scenery[kind];
+  // Neighboring woodland/rock cells share a clip mask: scenery can blend inside the
+  // same terrain region, while cities, water and walkable neighboring terrain stay clear.
+  for (const kind of [2, 3, 4, 5, 6]) {
+    const sprite = art.scenery[kind];
     if (!sprite) continue;
-    const w = size * (kind === 5 ? 1.65 : 1.35);
-    const h = w * sprite.height / sprite.width;
-    c.drawImage(sprite, (x + .5) * size - w / 2, (y + .85) * size - h, w, h);
+    const mask = new Path2D();
+    for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) {
+      if (terrainKind(map[y][x]) === kind) mask.rect(x * size, y * size, size, size);
+    }
+    c.save(); c.clip(mask);
+    if (kind === 3) {
+      c.fillStyle = battleTexturePattern(c, art.forest, size * 7);
+      c.globalAlpha = .78;
+      c.fillRect(0, 0, width, height);
+      c.globalAlpha = 1;
+    }
+    for (let y = 0; y < map.length; y++) for (let x = 0; x < map[y].length; x++) {
+      if (terrainKind(map[y][x]) !== kind) continue;
+      if (kind === 3 && (x * 3 + y * 5) % 7 !== 0) continue;
+      const landscape = kind === 2 || kind === 3;
+      const scale = Math.min(size * (landscape ? 1.5 : .96) / sprite.width, size * (landscape ? 1.2 : .9) / sprite.height);
+      const w = sprite.width * scale, h = sprite.height * scale;
+      c.drawImage(sprite, (x + .5) * size - w / 2, (y + .96) * size - h, w, h);
+    }
+    c.restore();
   }
 }
 

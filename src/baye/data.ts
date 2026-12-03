@@ -3,7 +3,20 @@ import type { Game, Officer, City } from './types';
 import { newPopulationMonth } from './population';
 import { assignForceColors } from './forceColors';
 export { colors } from './forceColors';
-export const data = original;
+// Gameplay corrections live outside generated resources so regeneration keeps them.
+const skills = original.skills.map(skill => {
+  if (skill.id === 11) return { ...skill,
+    description: '以火箭攻击敌军，并焚烧敌方粮草。',
+    ef: { ...skill.ef, power: 1000 } };
+  if (skill.id === 24) return { ...skill,
+    description: '利用地形设置陷阱，对目标敌军造成伤害。',
+    ef: { ...skill.ef, aim: 0, aim_name: '敌方' } };
+  if (skill.id === 25) return { ...skill,
+    description: '利用天籁之音迷惑目标敌军，使其陷入混乱。',
+    ef: { ...skill.ef, aim: 0, aim_name: '敌方' } };
+  return skill;
+});
+export const data = { ...original, skills };
 export const T = data.constants.tables as Record<string, number[]>;
 export const armsNames = ['骑兵', '步兵', '弓兵', '水军', '极兵', '玄兵'];
 export const terrainNames = [

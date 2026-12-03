@@ -8,8 +8,11 @@ import {
   type ReactNode,
 } from 'react';
 import { drawAtlasCaptions, cityTier, tierNames, cityDimensions } from './art';
-import atlasUrl from './assets/world-atlas-ink.webp';
-import citadelUrl from './assets/citadel-ink.webp';
+import atlasUrl from './assets/world-atlas-mist-v2.png';
+import smallCitadelUrl from './assets/citadel-small-v2.png';
+import mediumCitadelUrl from './assets/citadel-medium-v2.png';
+import largeCitadelUrl from './assets/citadel-large-v2.png';
+import citadelBounds from './assets/citadel-bounds.json';
 import { here, ruler } from './data';
 import { CityState, IconLabel } from './GameIcon';
 import { CityProgress } from './CityProgress';
@@ -42,7 +45,7 @@ export function WorldMap({
     [minimapOpen, setMinimapOpen] = useState(true),
     [legendOpen, setLegendOpen] = useState(true),
     [atlas, setAtlas] = useState<HTMLImageElement | null>(null),
-    [citadel, setCitadel] = useState<HTMLImageElement | null>(null),
+    [citadels, setCitadels] = useState<(HTMLImageElement | null)[]>([null, null, null]),
     [hover, setHover] = useState<number | null>(null),
     [view, setView] = useState(() => focusCamera(cityPoint(homeCity.x, homeCity.y), DEFAULT_MAP_ZOOM)),
     drag = useRef<{
@@ -73,10 +76,13 @@ export function WorldMap({
     const sheet = new Image();
     sheet.onload = () => setAtlas(sheet);
     sheet.src = atlasUrl;
-    const city = new Image();
-    city.onload = () => setCitadel(city);
-    city.src = citadelUrl;
-    return () => { sheet.onload = null; city.onload = null; };
+    const cities = [smallCitadelUrl, mediumCitadelUrl, largeCitadelUrl].map((url, tier) => {
+      const city = new Image();
+      city.onload = () => setCitadels((loaded) => loaded.map((image, index) => index === tier ? city : image));
+      city.src = url;
+      return city;
+    });
+    return () => { sheet.onload = null; cities.forEach((city) => { city.onload = null; }); };
   }, []);
   useEffect(() => {
     const el = shell.current;
@@ -88,7 +94,7 @@ export function WorldMap({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const c = canvas.current;
     if (!c) return;
     const density = Math.max(
@@ -102,13 +108,17 @@ export function WorldMap({
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#eee9db';
+    ctx.fillStyle = atlas ? '#d7d8c9' : '#101413';
     ctx.fillRect(0, 0, W, H);
+    // Keep the loading frame dark until the atlas can be drawn with its overlays.
+    if (!atlas) return;
     ctx.save();
     ctx.translate(view.x, view.y);
     ctx.scale(view.scale, view.scale);
     if (atlas) {
+      ctx.filter = 'saturate(.82) brightness(.96) contrast(1.03)';
       ctx.drawImage(atlas, 0, 0, W, H);
+      ctx.filter = 'none';
       drawAtlasCaptions(ctx);
     }
     for (const city of state.cities) {
@@ -125,12 +135,11 @@ export function WorldMap({
           q.x,
           q.y
         );
-        ctx.lineWidth = 2.4;
-        ctx.strokeStyle = '#f5f0e1a0';
+        ctx.lineWidth = 1.7;
+        ctx.strokeStyle = '#b2a68970';
         ctx.stroke();
-        ctx.lineWidth = 0.85;
-        ctx.setLineDash([3.5, 4]);
-        ctx.strokeStyle = city.forceId === t.forceId ? '#807362aa' : '#80736265';
+        ctx.lineWidth = 0.7;
+        ctx.strokeStyle = city.forceId === t.forceId ? '#786d51a0' : '#786d5166';
         ctx.stroke();
         ctx.setLineDash([]);
       }
@@ -153,29 +162,42 @@ export function WorldMap({
         ctx.ellipse(p.x, p.y + 6, [22, 26, 31][tier], [9, 11, 13][tier], 0, 0, Math.PI * 2);
         ctx.stroke();
       }
-      // Shared reference silhouette; three population tiers retain distinct footprints.
+      // Each population tier has its own town layout, anchored to the same city point.
+      const citadel = citadels[tier];
       if (citadel) {
         const width = [43, 57, 74][tier];
-        const height = width * citadel.naturalHeight / citadel.naturalWidth;
-        ctx.drawImage(citadel, p.x - width / 2, p.y + 11 - height, width, height);
+        // Ignore generated transparent margins so every tier keeps its intended footprint.
+        const source = citadelBounds[tier];
+        const height = width * source.height / source.width;
+        // Keep warm masonry distinct from the cooler ink-wash mountain layer.
+        ctx.filter = 'contrast(1.08) saturate(.9)';
+        ctx.drawImage(citadel, source.x, source.y, source.width, source.height, p.x - width / 2, p.y + 11 - height, width, height);
+        ctx.filter = 'none';
       }
-      ctx.font = 'bold 13px "SGBY Serif",serif';
+      // Keep the default label size, then scale names in proportion to the map.
+      ctx.save();
+      ctx.translate(p.x, p.y + 28);
+      const nameScale = Math.sqrt(view.scale / DEFAULT_MAP_ZOOM);
+      ctx.scale(nameScale, nameScale);
+      ctx.font = 'bold 14px "Kaiti SC","STKaiti","KaiTi","SGBY Serif",serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#f5f0e4ed';
-      ctx.beginPath();
-      ctx.roundRect(p.x - 27, p.y + 14, 54, 20, 2);
-      ctx.fill();
-      ctx.strokeStyle = '#87745b60';
-      ctx.lineWidth = 0.5;
-      ctx.stroke();
-      ctx.fillStyle =
-        city.forceId === state.playerForceId ? '#973e30' : '#383e37';
-      ctx.fillText(city.name, p.x, p.y + 28);
+      // Names sit directly on the silk; a soft light halo preserves mountain contrast.
+      ctx.shadowColor = '#eeeee0';
+      ctx.shadowBlur = 2;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#eeeee099';
+      ctx.strokeText(city.name, 0, 0);
+      ctx.fillStyle = city.forceId === state.playerForceId ? '#8f3829' : '#303d33';
+      ctx.fillText(city.name, 0, 0);
+      ctx.restore();
+      ctx.shadowBlur = 0;
       /* 己方兵力以暗底金字保留辨识度，按水墨城池屋顶高度留出间距。 */
       let badgeLeft: number | null = null,
         badgeBottom = 0;
       if (city.forceId === state.playerForceId) {
         ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
         const arms = here(state, city)
             .reduce((v, o) => v + o.arms, city.reserve)
             .toLocaleString(),
@@ -209,7 +231,7 @@ export function WorldMap({
       ctx.restore();
     }
     ctx.restore();
-  }, [state, selected, hover, view, roads, size, atlas, citadel, detailScale]);
+  }, [state, selected, hover, view, roads, size, atlas, citadels, detailScale]);
   const point = (e: React.PointerEvent | React.MouseEvent) => {
     const r = canvas.current!.getBoundingClientRect();
     return {
@@ -318,7 +340,7 @@ export function WorldMap({
   const stationed = city && ownCity ? here(state, city) : [];
   const stationedArms = stationed.reduce((sum, o) => sum + o.arms, 0);
   return (
-    <div ref={shell} className="baye-map-shell">
+    <div ref={shell} className={`baye-map-shell${atlas ? ' is-ready' : ''}`} aria-busy={!atlas}>
       <canvas
         style={{ width: size.w, height: size.h }}
         ref={canvas}

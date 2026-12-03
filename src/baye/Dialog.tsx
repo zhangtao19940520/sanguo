@@ -84,7 +84,7 @@ export function Dialog({
       >
         <div className="modal-head">
           <div>
-            <span className="modal-kicker">三 国 霸 业</span>
+            <span className="modal-kicker">新 三 国 霸 业</span>
             <h3>{title}</h3>
           </div>
           {headerExtra && <div className="baye-dialog-header-extra">{headerExtra}</div>}

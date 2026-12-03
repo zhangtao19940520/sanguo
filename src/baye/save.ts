@@ -31,7 +31,7 @@ export function downloadSave(s: Game, label: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `三国霸业-v2-${label}-${s.year}年${s.month}月.json`;
+  link.download = `新三国霸业-v2-${label}-${s.year}年${s.month}月.json`;
   document.body.appendChild(link);
   try { link.click(); }
   finally {

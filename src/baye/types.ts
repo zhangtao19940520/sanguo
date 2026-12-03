@@ -223,6 +223,11 @@ export type BattleEvent =
       kind: 'skill';
       actor: number;
       skill: number;
+      target?: number;
+      stateChanges?: { id: number; from: number; to: number }[];
+      foodLoss?: { side: number; amount: number };
+      weather?: number;
+      intelligence?: boolean;
       failed: boolean;
       deltas: { id: number; amount: number; heal: boolean }[];
     }

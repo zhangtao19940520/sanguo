@@ -3,7 +3,7 @@ import { OfficerAvatar } from '../ui/OfficerAvatar';
 import { data, selectable } from './data';
 import { assignForceColors } from './forceColors';
 import { cityPoint, MAP_WIDTH, MAP_HEIGHT } from './mapCamera';
-import atlasUrl from './assets/world-atlas.webp';
+import atlasUrl from './assets/world-atlas-mist-v2.png';
 
 export function RulerSelection({ period, onStart }: { period: string; onStart: (id: number) => void }) {
   const [selectedId, setSelectedId] = useState<number | null>(null);

@@ -1,11 +1,38 @@
 import { describe, expect, it, vi } from 'vitest';
 import { skillFixture } from '../../tests/audit-skills';
-import { applyBattle } from './battle';
+import { applyBattle, attackRangeCells } from './battle';
 import { playbackArms, troopChanges } from './battlePresentation';
 import { drawStage, type FxAssets } from './battleFx';
 import type { BattleEvent } from './types';
 
 describe('战斗兵力反馈', () => {
+  it.each([0, 1, 2, 3, 4, 5])('兵种 %i 的播放、跳过与即时结算兵力一致，击溃不扣成负数', (type) => {
+    for (const targetArms of [700, 1]) {
+      const b = skillFixture(27).battle!;
+      const [actor, target] = b.units;
+      actor.type = type;
+      actor.state = 0;
+      actor.acted = false;
+      const cell = attackRangeCells(actor).find(cell =>
+        !b.units.some(unit => unit.officerId !== target.officerId && unit.x === cell.x && unit.y === cell.y))!;
+      Object.assign(target, cell, { type: 1, arms: targetArms });
+      const snapshot = structuredClone(b);
+      const result = applyBattle(b, { kind: 'attack', id: actor.officerId, target: target.officerId });
+      expect(result.error).toBeNull();
+      const hit = result.events.find(event => event.kind === 'attack')!;
+      expect(hit.kind).toBe('attack');
+      if (hit.kind !== 'attack') throw Error('missing attack');
+      expect(hit.damage).toBeLessThanOrEqual(targetArms);
+      const immediate = new Map(result.battle.units.map(unit => [unit.officerId, unit.arms]));
+      expect(playbackArms(b.units, result.events, 0, .599).get(target.officerId)).toBe(targetArms);
+      expect(playbackArms(b.units, result.events, 0, .6)).toEqual(immediate);
+      expect(playbackArms(b.units, result.events, result.events.length, 1)).toEqual(immediate);
+      // Both UI paths commit this same result; replay is read-only even on repeats.
+      expect(playbackArms(b.units, result.events, 0, 1)).toEqual(immediate);
+      expect(b).toEqual(snapshot);
+      expect(immediate.get(actor.officerId)).toBe(actor.arms);
+    }
+  });
   it('普攻命中时扣显示兵力，与最终结算一致，且不改行动前局面', () => {
     const b = skillFixture(27).battle!;
     const [actor, target] = b.units;
