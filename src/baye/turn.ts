@@ -553,17 +553,20 @@ export function postBattle(s: Game, b: Battle, reports?: OrderReport[]) {
 export function inherit(s: Game, id: number, old = s.playerForceId) {
   const o = s.officers.find((o) => o.id === id)!;
   const f = ruler(s, old)!;
-  f.id = id;
+  // 旧君主的势力记录会保留；俘虏获释后继位不能复用其他势力的编号。
+  const forceId = s.forces.some(other => other !== f && other.id === id)
+    ? Math.max(...s.forces.map(force => force.id)) + 1 : id;
+  f.id = forceId;
   f.rulerId = id;
   f.name = o.name + '军';
   f.character = o.character;
-  for (const c of s.cities) if (c.forceId === old) c.forceId = id;
+  for (const c of s.cities) if (c.forceId === old) c.forceId = forceId;
   for (const p of s.officers) {
-    if (p.forceId === old) p.forceId = id;
-    if (p.oldForceId === old) p.oldForceId = id;
+    if (p.forceId === old) p.forceId = forceId;
+    if (p.oldForceId === old) p.oldForceId = forceId;
   }
-  for (const c of s.orders) if (c.forceId === old) c.forceId = id;
-  if (s.playerForceId === old) s.playerForceId = id;
+  for (const c of s.orders) if (c.forceId === old) c.forceId = forceId;
+  if (s.playerForceId === old) s.playerForceId = forceId;
   o.devotion = 100;
   addLog(s, `${o.name}继任君主。`);
 }

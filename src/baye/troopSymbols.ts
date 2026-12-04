@@ -35,10 +35,11 @@ export const troopSymbols: readonly Symbol[] = [
     ],
   },
   {
-    name: "极兵", motif: "重甲兜鍪",
+    name: "极兵", motif: "覆面重盔与双刃战戟",
     paths: [
-      { d: "m12 1 2 4q5 1 6 7l2 2-4 1v5l-4 2v-6h-4v6l-4-2v-5l-4-1 2-2q1-6 6-7Z", fill: true },
-      { d: "M12 5v7m-6 0 4 1m4 0 4-1", detail: true },
+      { d: "M3 22V3m0-2-2 4h4Zm0 5L1 4v7l2 2 2-2V4Z", fill: true },
+      { d: "m14 1 2 4 4 2 1 6-2 2v5l-5 3-5-3v-5l-2-2 1-6 4-2Z", fill: true },
+      { d: "m8 8 6-2 6 2-1 4-5-2-5 2Zm6 3v10m-4-8 2 1m4 0 2-1m-8 3 4 2 4-2", detail: true },
     ],
   },
   {

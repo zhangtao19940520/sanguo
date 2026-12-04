@@ -599,12 +599,14 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
         const tc = s.cities[t.cityId];
         if (tc.satrapId !== t.id) break;
         const old = tc.forceId;
-        tc.forceId = t.id;
+        const forceId = s.forces.some(force => force.id === t.id)
+          ? Math.max(...s.forces.map(force => force.id)) + 1 : t.id;
+        tc.forceId = forceId;
         for (const p of s.officers)
           if (p.cityId === tc.id && p.forceId === old && p.status === "active")
-            p.forceId = t.id;
+            p.forceId = forceId;
         s.forces.push({
-          id: t.id,
+          id: forceId,
           rulerId: t.id,
           name: t.name + "军",
           character: t.character,

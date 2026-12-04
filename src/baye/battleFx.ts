@@ -208,6 +208,7 @@ export interface Float {
   born: number;
   life: number;
   size: number;
+  motion?: 'settle';
 }
 export function drawFloats(
   ctx: CanvasRenderingContext2D,
@@ -222,7 +223,17 @@ export function drawFloats(
     const alpha = p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35;
     ctx.globalAlpha = alpha;
     ctx.font = `bold ${f.size}px "Noto Serif SC", serif`;
-    const y = f.y - 24 * p;
+    // Skill outcomes stay beside the impact. A long rising number can read as
+    // another deduction after the troop count has already changed.
+    const settled = f.motion === 'settle';
+    const y = f.y - (settled ? 3 * (1 - Math.pow(1 - p, 3)) : 24 * p);
+    if (settled) {
+      const width = ctx.measureText(f.text).width + 6;
+      ctx.fillStyle = '#172b26e8';
+      ctx.beginPath();
+      ctx.roundRect(f.x - width / 2, y - f.size - 2, width, f.size + 6, 2);
+      ctx.fill();
+    }
     ctx.lineWidth = 3;
     ctx.strokeStyle = "#172b26";
     ctx.strokeText(f.text, f.x, y);

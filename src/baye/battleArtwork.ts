@@ -1,6 +1,7 @@
 import groundUrl from './assets/battle-ink-ground-v1.png';
 import forestUrl from './assets/battle-ink-forest-v1.png';
 import sceneryUrl from './assets/battle-ink-scenery-v1.png';
+import unitIconCells from './unitIconCells.json';
 // Purpose-made ink textures and transparent scenery. The engine owns every terrain cell.
 export interface BattleArtwork {
   grass: HTMLCanvasElement;
@@ -59,7 +60,7 @@ let artwork: Promise<BattleArtwork> | undefined;
 export function loadBattleArtwork() {
   return artwork ??= Promise.all([
     loadImage(groundUrl), loadImage(sceneryUrl), loadImage(forestUrl),
-    loadImage(`${import.meta.env.BASE_URL}battle/unit-atlas.png`),
+    loadImage(`${import.meta.env.BASE_URL}battle/unit-icons-realistic-v1.png`),
   ]).then(([ground, scenery, forest, units]) => {
     const tile = ground.width / 3;
     const cellWidth = scenery.width / 3, cellHeight = scenery.height / 2;
@@ -89,20 +90,10 @@ export function loadBattleArtwork() {
   });
 }
 
-// Atlas columns: spears, bows, cavalry, boats, heavy infantry. Red backs face
-// away (enemy); blue fronts face the player. 玄兵 shares heavy infantry artwork.
-export function unitAtlasCell(type: number, enemy: boolean, embarked = false) {
-  const column = embarked ? 3 : ([2, 0, 1, 3, 4, 4][type] ?? 0);
-  // Tight per-class bounds avoid shrinking the figures around transparent padding.
-  const frames = enemy ? [
-    [92, 68, 222, 274], [478, 92, 226, 252], [868, 70, 236, 278],
-    [1265, 65, 210, 290], [1643, 99, 242, 248],
-  ] : [
-    [110, 458, 234, 266], [478, 476, 230, 253], [868, 458, 235, 270],
-    [1263, 446, 211, 292], [1642, 476, 245, 248],
-  ];
-  const [x, y, width, height] = frames[column];
-  return { x, y, width, height };
+// One approved figure for each land class, and one shared soldier-in-boat
+// figure for every class on water. Enemy direction is handled during drawing.
+export function unitAtlasCell(type: number, _enemy: boolean, embarked = false) {
+  return unitIconCells.cells[embarked ? 6 : Number.isInteger(type) && type >= 0 && type < 6 ? type : 1];
 }
 
 const unitSprites = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>>();
@@ -116,27 +107,37 @@ export function drawAtlasUnit(
   // expensive. Bake the unchanged tint/shadow into a small sprite once instead.
   let sprites = unitSprites.get(image);
   if (!sprites) { sprites = new Map(); unitSprites.set(image, sprites); }
-  const key = `${type}:${!!options.enemy}:${!!options.embarked}:${!!options.acted}`;
+  // Cache near the actual physical display size, rather than enlarging a
+  // fixed 52px-tall soldier bitmap on high-DPI screens.
+  const transform = c.getTransform();
+  const spriteScale = Math.max(4, Math.min(24, Math.ceil(Math.hypot(transform.a, transform.b) * 1.5 / 2) * 2));
+  const key = `${spriteScale}:${type}:${!!options.enemy}:${!!options.embarked}:${!!options.acted}`;
   let sprite = sprites.get(key);
   if (!sprite) {
     const cell = unitAtlasCell(type, !!options.enemy, options.embarked);
     sprite = document.createElement('canvas');
-    sprite.width = 96; sprite.height = 80;
+    sprite.width = 24 * spriteScale; sprite.height = 20 * spriteScale;
     const s = sprite.getContext('2d')!;
-    s.scale(4, 4);
-    s.filter = options.acted ? 'saturate(0.25) brightness(0.8)' : 'saturate(.65)';
-    s.shadowColor = '#111c18aa';
-    s.shadowBlur = 1.5;
-    s.shadowOffsetY = 0.8;
-    s.drawImage(image, cell.x, cell.y, cell.width, cell.height, 3, 5, 18, 11);
+    s.scale(spriteScale, spriteScale);
+    s.imageSmoothingEnabled = true;
+    s.imageSmoothingQuality = 'high';
+    s.filter = options.acted ? 'saturate(0.25) brightness(0.8)' : 'none';
+    s.shadowColor = options.enemy ? '#47251f66' : '#111c1866';
+    s.shadowBlur = .2;
+    s.shadowOffsetY = .3;
+    if (options.enemy) { s.translate(24, 0); s.scale(-1, 1); }
+    // Leave a clear band above the helmet for the compact name badge, including
+    // the idle bob; keep the feet above the strength strip below.
+    const height = 14.5, width = Math.min(20, height * cell.width / cell.height);
+    s.drawImage(image, cell.x, cell.y, cell.width, cell.height, 12 - width / 2, 9 - height / 2, width, height);
     sprites.set(key, sprite);
   }
   c.save();
   c.drawImage(sprite, x - 12, y - 10 + (options.floatY ?? 0), 24, 20);
-  if (type === 5 || options.disrupted) {
+  if (options.disrupted) {
     c.filter = 'none';
     c.shadowBlur = 0;
-    c.fillStyle = options.disrupted ? '#e7bcf7' : '#c6a5ff';
+    c.fillStyle = '#e7bcf7';
     c.beginPath();
     c.arc(x + 7, y - 4, 1.5, 0, Math.PI * 2);
     c.fill();

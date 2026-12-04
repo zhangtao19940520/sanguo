@@ -80,7 +80,7 @@ export function MilitaryReport({ logs, onClose }: { logs: Log[]; onClose: () => 
               return (
                 <article className={`baye-military-entry is-${entry.category}`} key={entry.id}>
                   <span className="baye-military-entry-icon"><GameIcon name={item.icon} size={18} /></span>
-                  <div><span className="baye-military-tag">{item.label}</span>{entry.details ? <details><summary>{entry.text}</summary>{entry.details.map(line => <span key={line} style={{ display: "block" }}>{line}</span>)}</details> : <p>{entry.text}</p>}</div>
+                  <div><span className="baye-military-tag">{item.label}</span>{entry.details ? <details><summary>{entry.text}</summary>{entry.details.map((line, index) => <span key={index} style={{ display: "block", paddingBlock: 2 }}>{line}</span>)}</details> : <p>{entry.text}</p>}</div>
                 </article>
               );
             })}

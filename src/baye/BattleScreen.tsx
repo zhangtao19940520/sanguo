@@ -1,3 +1,4 @@
+import { BattleCommanders } from './BattleCommanders';
 import { BattleWeather } from './BattleWeather';
 import { BattleMinimap } from './BattleMinimap';
 import { BattleDayTransition } from './BattleDayTransition';
@@ -41,7 +42,8 @@ import {
   type FxAssets,
   type Float,
 } from "./battleFx";
-import { OfficerAvatar } from "../ui/OfficerAvatar";
+import { drawUnitLabel, layoutUnitLabels, type UnitLabelAnchor } from './battleUnitLabels';
+import { OfficerAvatar, portraitFile } from "../ui/OfficerAvatar";
 import {
   battleDefeatLines,
   battleLevelUpLines,
@@ -51,7 +53,8 @@ import { Dialog } from "./Dialog";
 import { BattleTroopIcon } from "./BattleTroopIcon";
 import { terrainDescriptions, terrainCombatModifiers, formatTerrainBonus } from "./terrain";
 import { ATTACK_HIT_PROGRESS, SKILL_HIT_PROGRESS, playbackArms, troopChanges } from './battlePresentation';
-import { drawSkillEffect, skillVisuals } from './battleSkillFx';
+import { drawSkillEffect, skillFeedbackFloats } from './battleSkillFx';
+import { battlePointerCell, battlePointerMoved } from './battlePointer';
 import { ATTACK_DURATION, attackDisplacement, drawInkAttack } from './battleAttackFx';
 
 function TerrainDetails({ terrain, selectedType }: { terrain: number; selectedType?: number }) {
@@ -101,6 +104,7 @@ export function BattleScreen({
     [confirm, setConfirm] = useState(false),
     [settings, setSettings] = useState(false),
     [help, setHelp] = useState(false),
+    [matchups, setMatchups] = useState(false),
     [animations, setAnimations] = useState(true),
     [fast, setFast] = useState(false),
     [enemyMoves, setEnemyMoves] = useState(true),
@@ -123,6 +127,22 @@ export function BattleScreen({
   } | null>(null);
   const [fx, setFx] = useState<FxAssets | null>(null);
   const [artwork, setArtwork] = useState<BattleArtwork | null>(null);
+  const portraitImages = useRef(new Map<string, HTMLImageElement>());
+  const [, refreshPortraits] = useState(0);
+  const portraitNames = [...new Set(b.units.map(unit => unit.name))].join('|');
+  useEffect(() => {
+    const loading: HTMLImageElement[] = [];
+    for (const name of portraitNames.split('|').filter(Boolean)) {
+      const portrait = portraitImages.current.get(name) ?? new Image();
+      portraitImages.current.set(name, portrait);
+      if (portrait.complete && portrait.naturalWidth > 0) continue;
+      portrait.onload = () => refreshPortraits(version => version + 1);
+      portrait.onerror = () => refreshPortraits(version => version + 1);
+      loading.push(portrait);
+      if (!portrait.src) portrait.src = `/portraits/${encodeURIComponent(portraitFile(name))}.jpg`;
+    }
+    return () => { loading.forEach(portrait => { portrait.onload = null; portrait.onerror = null; }); };
+  }, [portraitNames]);
   const [artworkLoading, setArtworkLoading] = useState(true);
   useEffect(() => {
     let active = true;
@@ -154,11 +174,11 @@ export function BattleScreen({
     const changes = new Map<string, { id: number; amount: number; heal: boolean }>();
     for (const event of events) {
       if (event.kind === 'skill') {
-        skillVisuals(event).forEach((visual, index) => {
-          const target = next.units.find(unit => unit.officerId === visual.id);
-          if (target) instantFloats.current.push({ x: target.x * 24 + 12, y: target.y * 24 - index * 6,
-            text: visual.text, color: visual.color, born, life: 1200, size: 7 });
+        const feedback = skillFeedbackFloats(event, id => {
+          const target = next.units.find(unit => unit.officerId === id);
+          return { x: (target?.x ?? 0) * 24 + 12, y: (target?.y ?? 0) * 24 + 12 };
         });
+        instantFloats.current.push(...feedback.map(f => ({ ...f, born })));
         continue;
       }
       for (const change of troopChanges(event)) {
@@ -171,14 +191,17 @@ export function BattleScreen({
         const target = next.units.find(unit => unit.officerId === change.id);
         if (!target || !change.amount) continue;
         instantFloats.current.push({
-          x: target.x * 24 + 12, y: target.y * 24 + 6,
+          x: target.x * 24 + 12, y: target.y * 24 + 34,
           text: `${change.heal ? '+' : '−'}${change.amount}`,
           color: change.heal ? '#9fd48a' : target.side === b.playerSide ? '#ff8f6b' : '#ffd98a',
-          born, life: 1200, size: 9.5,
+          born, life: 1000, size: 9.5, motion: 'settle',
         });
     }
   };
-  useEffect(() => {
+  // Initialize the queue before the drawing layout effect runs. A passive
+  // effect leaves one frame using the previous idle timestamp, which can spawn
+  // fallback damage feedback before the real hit and then replay it a second time.
+  useLayoutEffect(() => {
     playRef.current = {
       idx: 0,
       start: performance.now(),
@@ -271,7 +294,8 @@ export function BattleScreen({
     }),
     [panning, setPanning] = useState(false),
     [hoverCell, setHoverCell] = useState<{ x: number; y: number } | null>(null);
-  const pan = useRef<{ x: number; y: number; centerX: number; centerY: number; moved: boolean } | null>(null);
+  const pan = useRef<{ x: number; y: number; centerX: number; centerY: number; moved: boolean; pointerType: string } | null>(null);
+  const pressedCell = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
   const boardSize = Math.max(1, Math.floor(Math.min(boardDimensions.width, boardDimensions.height)));
   const view = battleCamera(camera, boardDimensions);
@@ -352,11 +376,18 @@ export function BattleScreen({
   const selectedInView = !!u && (u.x + 0.5) / 32 >= mapFrame.x && (u.x + 0.5) / 32 <= mapFrame.x + mapFrame.width && (u.y + 0.5) / 32 >= mapFrame.y && (u.y + 0.5) / 32 <= mapFrame.y + mapFrame.height;
   const hoverUnit = !pending && !panning && !(menu && selectedInView) && hoverCell
     ? b.units.find((unit) => unit.x === hoverCell.x && unit.y === hoverCell.y && unit.state !== 8 && unit.arms > 0) : undefined;
-  const hoverX = hoverUnit ? mapFrame.left + (hoverUnit.x + 0.5) / 32 * mapFrame.side : 0;
-  const hoverY = hoverUnit ? mapFrame.top + (hoverUnit.y + 0.5) / 32 * mapFrame.side : 0;
+  const hoverTooltip = useRef<HTMLDivElement>(null);
+  const [tooltipPosition, setTooltipPosition] = useState({ left: 8, top: 8 });
   const tooltipWidth = Math.min(260, boardDimensions.width - 16);
-  const tooltipLeft = Math.max(8, Math.min(boardDimensions.width - tooltipWidth - 8, hoverX + 24 + tooltipWidth <= boardDimensions.width ? hoverX + 24 : hoverX - tooltipWidth - 24));
-  const tooltipTop = Math.max(8, Math.min(boardDimensions.height - 205, hoverY - 65));
+  useLayoutEffect(() => {
+    if (!hoverUnit || !hoverTooltip.current) return;
+    const box = hoverTooltip.current;
+    const cellLeft = mapFrame.left + hoverUnit.x / 32 * mapFrame.side;
+    const cellTop = mapFrame.top + hoverUnit.y / 32 * mapFrame.side;
+    const left = Math.max(8, Math.min(boardDimensions.width - box.offsetWidth - 8, cellLeft - box.offsetWidth - 8));
+    const top = Math.max(8, Math.min(boardDimensions.height - box.offsetHeight - 8, cellTop - box.offsetHeight - 8));
+    setTooltipPosition(previous => previous.left === left && previous.top === top ? previous : { left, top });
+  }, [hoverUnit?.officerId, hoverUnit?.x, hoverUnit?.y, mapFrame.left, mapFrame.top, mapFrame.side, boardDimensions.width, boardDimensions.height]);
   const moves =
       u && mode === "move" ? reachable(b, u) : new Map<string, number>(),
     available =
@@ -496,14 +527,15 @@ export function BattleScreen({
     if (wheelMotion.current && !pending) return;
     const density = Math.max(
       1,
-      Math.min(4096 / 768, (boardSize * 3 / 768) * (window.devicePixelRatio || 1))
+      Math.min(8192 / 768, (mapFrame.side / 768) * (window.devicePixelRatio || 1) * 1.25)
     );
-    // Keep the backing store stable through zoom: resizing clears and reallocates it.
-    const resolution = Math.round(768 * density);
+    // Render at the displayed physical resolution, growing in steps to avoid
+    // repeatedly reallocating the canvas during zoom.
+    const resolution = Math.min(8192, Math.ceil(768 * density / 768) * 768);
     if (c.width !== resolution) c.width = resolution;
     if (c.height !== resolution) c.height = resolution;
     const ctx = c.getContext("2d")!;
-    ctx.setTransform(density, 0, 0, density, 0, 0);
+    ctx.setTransform(resolution / 768, 0, 0, resolution / 768, 0, 0);
     // Avoid showing procedural terrain for a frame before the ink textures arrive.
     if (artworkLoading) {
       ctx.fillStyle = '#101413';
@@ -517,39 +549,37 @@ export function BattleScreen({
     const selectedSkillSymbol = skillSymbol(skill ?? 0);
     const skillPath = new Path2D(selectedSkillSymbol.path);
     const drawTargetMarker = (target: { x: number; y: number }, isSkill: boolean, chance?: number) => {
-      const x = target.x * 24 + (isSkill ? 1 : 15.1), y = target.y * 24 + 8;
+      const cellX = target.x * 24, cellY = target.y * 24;
       ctx.save();
-      ctx.fillStyle = isSkill ? '#322743f5' : '#38281df5';
-      ctx.strokeStyle = isSkill ? selectedSkillSymbol.color : '#ffe4ab';
-      ctx.lineWidth = .5;
-      ctx.beginPath();
-      ctx.roundRect(x, y, isSkill ? 22 : 8, 8, 1.2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.translate(x + .65, y + .65);
-      ctx.scale(.28, .28);
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      if (!isSkill) {
-        ctx.fillStyle = '#d5a75988';
-        ctx.fill(attackSwords);
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      if (isSkill) {
+        // Overlay the chosen skill directly on each legal target's troop figure.
+        // The information strip above the icon remains unobstructed.
+        ctx.fillStyle = '#241e35dc'; ctx.strokeStyle = selectedSkillSymbol.color;
+        ctx.lineWidth = .6;
+        ctx.beginPath(); ctx.roundRect(cellX + 6, cellY + 6, 12, 12, 2); ctx.fill(); ctx.stroke();
+        ctx.save(); ctx.translate(cellX + 7, cellY + 7); ctx.scale(10 / 24, 10 / 24);
+        ctx.lineWidth = 1.9; ctx.stroke(skillPath); ctx.restore();
+        if (chance !== undefined) {
+          ctx.fillStyle = '#241e35ed';
+          ctx.beginPath(); ctx.roundRect(cellX + 6, cellY + 18.5, 12, 4.5, 1); ctx.fill();
+          ctx.font = '600 3.6px "SGBY Serif", serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#f2e0b8'; ctx.fillText(formatSkillChance(chance), cellX + 12, cellY + 20.8, 11);
+        }
+      } else {
+        const x = cellX + 15.1, y = cellY + 8;
+        ctx.fillStyle = '#38281df5'; ctx.strokeStyle = '#ffe4ab'; ctx.lineWidth = .5;
+        ctx.beginPath(); ctx.roundRect(x, y, 8, 8, 1.2); ctx.fill(); ctx.stroke();
+        ctx.translate(x + .65, y + .65); ctx.scale(.28, .28);
+        ctx.fillStyle = '#d5a75988'; ctx.fill(attackSwords);
+        ctx.lineWidth = 1.7; ctx.stroke(attackSwords);
       }
-      ctx.lineWidth = 1.7;
-      ctx.stroke(isSkill ? skillPath : attackSwords);
       ctx.restore();
-      if (chance !== undefined) {
-        ctx.save();
-        ctx.font = '600 4.6px "SGBY Serif", serif';
-        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#f2e0b8';
-        ctx.fillText(formatSkillChance(chance), x + 21, y + 4.2, 13.5);
-        ctx.restore();
-      }
     };
     if (!terrainCanvas.current || terrainCanvas.current.id !== b.mapId || terrainCanvas.current.artwork !== artwork || terrainCanvas.current.canvas.width < c.width) {
       const surface = document.createElement("canvas");
       // Cache at the screen's physical resolution; grow in steps and reuse when zooming out.
-      surface.width = surface.height = Math.min(4096, Math.max(1536, Math.ceil(c.width / 768) * 768));
+      surface.width = surface.height = Math.min(8192, Math.max(1536, Math.ceil(c.width / 768) * 768));
       const backgroundContext = surface.getContext("2d")!;
       backgroundContext.scale(surface.width / 768, surface.height / 768);
       backgroundContext.imageSmoothingQuality = 'high';
@@ -579,17 +609,23 @@ export function BattleScreen({
       ctx.strokeStyle = "#4853472b";
       ctx.lineWidth = 0.5;
       ctx.stroke();
-      if (mode === "move")
+      if (mode === "move" && !pending) {
+        ctx.fillStyle = '#137c493d';
+        ctx.beginPath();
         for (const key of moves.keys()) {
-          const [x, y] = key.split(",").map(Number);
-          ctx.fillStyle = "#688b8c42";
-          ctx.beginPath();
-          ctx.roundRect(x * 24 + 1, y * 24 + 1, 22, 22, 3);
-          ctx.fill();
-          ctx.strokeStyle = "#e0ddbfaa";
-          ctx.lineWidth = 0.5;
-          ctx.stroke();
+          const [x, y] = key.split(',').map(Number);
+          ctx.fillRect(x * 24, y * 24, 24, 24);
+          // Trace the reachable region's outer edge, leaving troop cells unframed.
+          if (!moves.has(`${x},${y - 1}`)) { ctx.moveTo(x * 24, y * 24); ctx.lineTo((x + 1) * 24, y * 24); }
+          if (!moves.has(`${x + 1},${y}`)) { ctx.moveTo((x + 1) * 24, y * 24); ctx.lineTo((x + 1) * 24, (y + 1) * 24); }
+          if (!moves.has(`${x},${y + 1}`)) { ctx.moveTo(x * 24, (y + 1) * 24); ctx.lineTo((x + 1) * 24, (y + 1) * 24); }
+          if (!moves.has(`${x - 1},${y}`)) { ctx.moveTo(x * 24, y * 24); ctx.lineTo(x * 24, (y + 1) * 24); }
         }
+        ctx.strokeStyle = '#16834b';
+        ctx.lineWidth = Math.max(.65, 2 * 768 / mapFrame.side);
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
       if (mode === "attack" && u && !pending) {
         for (const cell of attackRangeCells(u)) {
           ctx.fillStyle = '#efb16b40';
@@ -679,7 +715,7 @@ export function BattleScreen({
             if (curT >= ATTACK_HIT_PROGRESS)
               spawn(`${play.idx}:hit`, {
                 x: d.x,
-                y: d.y - 6,
+                y: d.y + 22,
                 text: `−${ev.damage}`,
                 color:
                   unitOf(ev.target)?.side === b.playerSide
@@ -687,18 +723,11 @@ export function BattleScreen({
                     : "#ffd98a",
                 life: 1000,
                 size: 9.5,
+                motion: 'settle',
               });
           } else if (ev.kind === "skill" && curT >= SKILL_HIT_PROGRESS) {
-            skillVisuals(ev).forEach((visual, i) =>
-              spawn(`${play.idx}:${i}`, {
-                x: cellOf(visual.id).x,
-                y: cellOf(visual.id).y - 12 - i * 6,
-                text: visual.text,
-                color: visual.color,
-                life: 1000,
-                size: 7,
-              })
-            );
+            skillFeedbackFloats(ev, cellOf).forEach((feedback, i) =>
+              spawn(`${play.idx}:${i}`, feedback));
           } else if (ev.kind === "levelup" && curT > 0.15) {
             spawn(`${play.idx}:level`, {
               x: cellOf(ev.unit).x,
@@ -742,8 +771,8 @@ export function BattleScreen({
           t.arms > 0;
         const phase = time / 800 + t.officerId * 0.7;
         // Keep the hit cell and soldier bar still; only the ready figure gently floats.
-        const bob = ready ? Math.sin(phase) * 0.65 : 0;
-        let figureX = ux * 24 + 12, figureY = uy * 24 + 12;
+        const bob = ready ? Math.sin(phase) * 0.3 : 0;
+        let figureX = ux * 24 + 12, figureY = uy * 24 + 13;
         if (curEv?.kind === 'attack' && curEv.actor === t.officerId) {
           const target = cellOf(curEv.target);
           const angle = Math.atan2(target.y - figureY, target.x - figureX);
@@ -772,23 +801,30 @@ export function BattleScreen({
             disrupted: [1, 6].includes(t.state),
           }
         );
-        if (t.officerId === selected) {
-          ctx.strokeStyle = "#fff1b2";
-          ctx.lineWidth = 1;
-          ctx.shadowColor = "#c3a46a";
-          ctx.shadowBlur = 2;
-          ctx.beginPath();
-          ctx.roundRect(ux * 24 + .6, uy * 24 + .6, 22.8, 22.8, 1);
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-        }
+        // Overlay the troop type on the figure’s lower-left; reserve no extra space.
+        ctx.save();
+        const badgePixel = Math.min(768 / mapFrame.side, .4);
+        ctx.translate(figureX - 7.25, figureY + 7.25 + bob); ctx.scale(badgePixel, badgePixel);
+        ctx.fillStyle = t.side === b.playerSide ? '#193027ee' : '#472e27ee';
+        ctx.fillRect(0, -12, 12, 12);
+        ctx.fillStyle = '#f0e1bb'; ctx.font = '600 10px "SGBY Serif", serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(armsNames[t.type]?.[0] ?? '?', 6, -5.5);
+        ctx.restore();
         if (t.ruler) {
           ctx.fillStyle = "#f4df9e";
-          ctx.fillRect(ux * 24 + 2, uy * 24 + 2, 3, 3);
+          ctx.fillRect(ux * 24 + .9, uy * 24 + .8, 1.5, 1.5);
         }
         ctx.restore();
       }
-      // Draw names after every sprite so adjacent troops cannot cover the labels.
+      // Floating officer cards stay readable in screen pixels, follow moving
+      // units and share the hit-time troop counts with the rest of the UI.
+      const labelPixel = 768 / mapFrame.side;
+      const labelViewport = {
+        x: Math.max(0, -mapFrame.left * labelPixel), y: Math.max(0, -mapFrame.top * labelPixel),
+        width: Math.min(768, boardDimensions.width * labelPixel), height: Math.min(768, boardDimensions.height * labelPixel),
+      };
+      const labelAnchors: UnitLabelAnchor[] = [];
       for (const t of b.units) {
         if (t.state === 8 || play.gone.has(t.officerId)) continue;
         let position = play.moved.get(t.officerId) ?? t;
@@ -797,31 +833,18 @@ export function BattleScreen({
           position = { x: curEv.from.x + (curEv.to.x - curEv.from.x) * progress,
             y: curEv.from.y + (curEv.to.y - curEv.from.y) * progress };
         }
-        const x = position.x * 24, y = position.y * 24;
+        const x = position.x * 24 + 12, y = position.y * 24 + 12;
+        if (x < labelViewport.x || x > labelViewport.x + labelViewport.width || y < labelViewport.y || y > labelViewport.y + labelViewport.height) continue;
+        const priority = t.officerId === selected ? 3 : hoverCell?.x === t.x && hoverCell?.y === t.y ? 2 : 1;
+        labelAnchors.push({ id: t.officerId, x, y, priority });
+      }
+      const labels = layoutUnitLabels(labelAnchors, labelPixel);
+      for (const label of labels) {
+        const t = b.units.find(unit => unit.officerId === label.id)!;
         ctx.save();
         if (curEv?.kind === 'defeat' && curEv.unit === t.officerId) ctx.globalAlpha = 1 - curT;
-        // At overview scale only the selected unit keeps labels; sprites still occupy one cell.
-        const detailed = mapFrame.side / 32 >= 36 || t.officerId === selected;
-        if (detailed) {
-          ctx.fillStyle = t.side === b.playerSide ? '#233c35ed' : '#663d32ed';
-          ctx.fillRect(x + .5, y + .5, 23, 6);
-          ctx.font = '600 6px "SGBY Serif", serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = t.officerId === selected ? '#fff0bd' : '#f0e5c8';
-          ctx.fillText(t.name, x + 12, y + 3.7, 22);
-          ctx.fillStyle = '#24352deb';
-          ctx.fillRect(x + .5, y + 18.5, 23, 5);
-          ctx.font = '500 4.8px "SGBY Serif", serif';
-          ctx.textAlign = 'left';
-          ctx.fillStyle = '#c5b68f';
-          ctx.fillText(armsNames[t.type], x + 1.2, y + 21, 9);
-          ctx.textAlign = 'right';
-          ctx.fillStyle = '#eee1bc';
-          ctx.fillText(`${visibleArms?.get(t.officerId) ?? t.arms}`, x + 22.8, y + 21, 11.5);
-        }
-        ctx.fillStyle = t.side === b.playerSide ? '#d8c28d' : '#b77862';
-        ctx.fillRect(x + 1, y + 23, 22 * Math.min(1, (visibleArms?.get(t.officerId) ?? t.arms) / Math.max(1, t.initialArms)), .7);
+        drawUnitLabel(ctx, label, { name: t.name, arms: visibleArms?.get(t.officerId) ?? t.arms,
+          initialArms: t.initialArms, type: t.type, ally: t.side === b.playerSide, selected: t.officerId === selected }, portraitImages.current.get(t.name));
         ctx.restore();
       }
       const cityIndex = map.flat().indexOf(3);
@@ -861,7 +884,8 @@ export function BattleScreen({
       );
       ctx.strokeStyle = "#e0ddbc99";
       ctx.lineWidth = 1;
-      ctx.strokeRect(cursor.x * 24, cursor.y * 24, 24, 24);
+      if (!u || cursor.x !== u.x || cursor.y !== u.y)
+        ctx.strokeRect(cursor.x * 24, cursor.y * 24, 24, 24);
       if (curEv) {
         const overlay = battleOverlayTransform(mapFrame, boardDimensions);
         const inViewport = (paint: () => void) => {
@@ -933,7 +957,7 @@ export function BattleScreen({
     return () => cancelAnimationFrame(frame);
   });
   useEffect(() => {
-    if (confirm || settings || help || inspectCell || b.result) return;
+    if (confirm || settings || help || matchups || inspectCell || b.result) return;
     const key = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest("select,input"))
         return;
@@ -1027,9 +1051,7 @@ export function BattleScreen({
   });
   const pointerCell = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const axis = (offset: number, size: number) =>
-      Math.max(0, Math.min(31, Math.floor(offset / size * 32)));
-    return { x: axis(e.clientX - rect.left, rect.width), y: axis(e.clientY - rect.top, rect.height) };
+    return battlePointerCell({ x: e.clientX, y: e.clientY }, rect);
   };
   const own = b.units.filter((t) => t.side === b.playerSide && t.state !== 8);
   // Commands remain anchored beside the troop and use the engine availability checks.
@@ -1040,7 +1062,7 @@ export function BattleScreen({
                       className={mode === "move" ? "primary" : ""}
                       title={u.origin ? "提交行动前可撤销移动" : "选择移动位置"}
                       onClick={() => {
-                        focusMap((u.x + .5) / 32, (u.y + .5) / 32, view.zoom);
+                        if (!selectedInView) focusMap((u.x + .5) / 32, (u.y + .5) / 32, view.zoom);
                         setMode("move");
                         setMenu(null);
                       }}
@@ -1052,7 +1074,7 @@ export function BattleScreen({
                       className={mode === "attack" ? "primary" : ""}
                       title="攻击射程内敌军"
                       onClick={() => {
-                        focusMap((u.x + .5) / 32, (u.y + .5) / 32, view.zoom);
+                        if (!selectedInView) focusMap((u.x + .5) / 32, (u.y + .5) / 32, view.zoom);
                         setMode("attack");
                         setMenu(null);
                       }}
@@ -1062,7 +1084,7 @@ export function BattleScreen({
                     <button
                       disabled={!skillIds(u).length}
                       onClick={() => {
-                        focusMap((u.x + .5) / 32, (u.y + .5) / 32, view.zoom);
+                        if (!selectedInView) focusMap((u.x + .5) / 32, (u.y + .5) / 32, view.zoom);
                         setMode("skill");
                         setMenu("skills");
                       }}
@@ -1102,22 +1124,22 @@ export function BattleScreen({
         cancel();
       }}
     >
-      <header className="topbar">
-        <b>
-          {data.cities.find((c) => c.id === b.cityId + 1)?.name ?? "城池"}之战
-        </b>
-        <span>第 {b.day} / 30 天</span>
-        <BattleWeather weather={b.weather} />
-        <span>
-          我军粮 {b.food[b.playerSide]} · 敌粮{" "}
-          {b.intelligence ? b.food[b.playerSide === 0 ? 1 : 0] : "未知"}
-        </span>
-        <span className="spacer" />
-        <button onClick={() => setSettings(true)}><GameIcon name="settings" size={18} />战场设置</button>
-        <button onClick={() => setConfirm(true)}><GameIcon name="retreat" size={18} />全军撤退</button>
-        <button className="primary" disabled={!!b.result || !!pending} onClick={endTurn}>
-          <GameIcon name="calendar" size={18} />结束回合 E
-        </button>
+      <header className="topbar baye-battle-header">
+        <div className="baye-battle-heading">
+          <b>{data.cities.find((c) => c.id === b.cityId + 1)?.name ?? "城池"}之战</b>
+          <div><span>第 {b.day} / 30 天</span><BattleWeather weather={b.weather} /></div>
+        </div>
+        <BattleCommanders battle={b} shownArms={shownArms}
+          onLocate={unit => focusMap((unit.x + .5) / 32, (unit.y + .5) / 32)} />
+        <div className="baye-battle-header-actions">
+          <div>
+            <button aria-label="战场设置" title="战场设置" onClick={() => setSettings(true)}><GameIcon name="settings" size={18} /></button>
+            <button onClick={() => setConfirm(true)}><GameIcon name="retreat" size={18} />撤退</button>
+            <button className="primary" disabled={!!b.result || !!pending} onClick={endTurn}>
+              <GameIcon name="calendar" size={18} />结束回合 E
+            </button>
+          </div>
+        </div>
       </header>
       <div className={`baye-battle-layout${artworkLoading ? '' : ' is-ready'}`} aria-busy={artworkLoading}>
         <div ref={board} className="baye-board">
@@ -1129,19 +1151,21 @@ export function BattleScreen({
             onClick={(e) => {
               if (e.button !== 0 || dragged.current) return;
               playGameCue();
-              const cell = pointerCell(e);
+              const cell = pressedCell.current ?? pointerCell(e);
+              pressedCell.current = null;
               choose(cell.x, cell.y);
             }}
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               stopWheelZoom();
               dragged.current = false;
-              pan.current = { x: e.clientX, y: e.clientY, centerX: view.x, centerY: view.y, moved: false };
+              pressedCell.current = pointerCell(e);
+              pan.current = { x: e.clientX, y: e.clientY, centerX: view.x, centerY: view.y, moved: false, pointerType: e.pointerType };
               e.currentTarget.setPointerCapture(e.pointerId);
             }}
             onPointerMove={(e) => {
               const drag = pan.current;
-              if (drag && (drag.moved || Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 5)) {
+              if (drag && (drag.moved || battlePointerMoved(drag, { x: e.clientX, y: e.clientY }, drag.pointerType))) {
                 drag.moved = true; dragged.current = true;
                 setPanning(true); setHoverCell(null);
                 setCamera((current) => battleCamera({ ...current, x: drag.centerX - (e.clientX - drag.x) / mapFrame.side, y: drag.centerY - (e.clientY - drag.y) / mapFrame.side }, boardDimensions));
@@ -1151,8 +1175,14 @@ export function BattleScreen({
               setCursor(old => old.x === cell.x && old.y === cell.y ? old : cell);
               setHoverCell(old => old?.x === cell.x && old?.y === cell.y ? old : cell);
             }}
-            onPointerUp={() => { pan.current = null; setPanning(false); }}
-            onPointerCancel={() => { pan.current = null; dragged.current = true; setPanning(false); setHoverCell(null); }}
+            onPointerUp={(e) => {
+              const drag = pan.current;
+              if (drag && battlePointerMoved(drag, { x: e.clientX, y: e.clientY }, drag.pointerType)) dragged.current = true;
+              pan.current = null;
+              setPanning(false);
+            }}
+            onLostPointerCapture={() => { pan.current = null; setPanning(false); }}
+            onPointerCancel={() => { pan.current = null; pressedCell.current = null; dragged.current = true; setPanning(false); setHoverCell(null); }}
             onPointerLeave={() => setHoverCell(null)}
             onContextMenu={(e) => {
               if (mode !== "info" || menu || pending || u?.origin) return;
@@ -1169,7 +1199,7 @@ export function BattleScreen({
           <div className="baye-battle-map-tools" aria-label="战场视角" title="滚轮缩放 · 拖动平移 · 小地图定位">
             <button aria-label="缩小战斗地图" disabled={view.zoom <= 1} onClick={() => { stopWheelZoom(); setHoverCell(null); setCamera((current) => zoomBattleCamera(current, current.zoom / 1.2, boardDimensions)); }}>−</button>
             <span>{Math.round(view.zoom * 100)}%</span>
-            <button aria-label="放大战斗地图" disabled={view.zoom >= 3} onClick={() => { stopWheelZoom(); setHoverCell(null); setCamera((current) => zoomBattleCamera(current, current.zoom * 1.2, boardDimensions)); }}>＋</button>
+            <button aria-label="放大战斗地图" disabled={view.zoom >= 5} onClick={() => { stopWheelZoom(); setHoverCell(null); setCamera((current) => zoomBattleCamera(current, current.zoom * 1.2, boardDimensions)); }}>＋</button>
             <button onClick={() => focusMap(0.5, 0.5, 1)}>全图</button>
             <button onClick={() => {
               const target = u ?? b.units.find((unit) => unit.side === b.playerSide && unit.state !== 8);
@@ -1178,8 +1208,8 @@ export function BattleScreen({
           </div>
           <BattleMinimap battle={b} map={map} artwork={artwork} viewport={mapFrame} selected={selected}
             onFocus={(x, y) => focusMap(x, y, Math.max(BATTLE_DEFAULT_ZOOM, view.zoom))} />
-          {hoverUnit && <div className="baye-unit-tooltip baye-battle-unit-tooltip" role="tooltip" aria-label={`${hoverUnit.name}武将简报`}
-            style={{ left: tooltipLeft, top: tooltipTop, width: tooltipWidth }}>
+          {hoverUnit && <div ref={hoverTooltip} className="baye-unit-tooltip baye-battle-unit-tooltip" role="tooltip" aria-label={`${hoverUnit.name}武将简报`}
+            style={{ ...tooltipPosition, width: tooltipWidth }}>
             <div className="baye-battle-tooltip-identity">
               <OfficerAvatar name={hoverUnit.name} size={44} />
               <div><b>{hoverUnit.name}</b><small>{armsNames[hoverUnit.type]} · {hoverUnit.level}级</small></div>
@@ -1234,7 +1264,7 @@ export function BattleScreen({
               }}
             >
               <div className="baye-command-menu-head">
-                <BattleTroopIcon image={artwork?.units} type={u.type} size={22} />
+                <BattleTroopIcon image={artwork?.units} type={u.type} embarked={land(b, u) === 7} size={22} />
                 <b>{u.name}</b>
                 <small>
                   {menu === "skills"
@@ -1299,17 +1329,36 @@ export function BattleScreen({
 
         </div>
         <aside className="baye-battle-panel">
-          <div className="baye-panel-title">
-            军令{u ? ` · ${u.name}` : ""} <small>{b.playerSide === 0 ? "我方进攻" : "我方防守"}</small>
+          <div className="baye-panel-title baye-roster-heading">
+            <div><small>出战阵容 · {b.playerSide === 0 ? "攻方" : "守方"}</small><b>我军诸将 <em>{own.length}</em></b></div>
+            <span>{own.filter(t => !t.acted && ![1, 6, 8].includes(t.state)).length} 将待命</span>
           </div>
+          <section className="baye-battle-roster" aria-label="我军出战武将">
+            <div className="baye-unit-list">
+              {own.map((t) => (
+                <button key={t.officerId} type="button" aria-pressed={selected === t.officerId}
+                  className={`${selected === t.officerId ? "active" : ""}${t.acted ? " has-acted" : ""}`}
+                  onClick={() => selectUnit(t)}>
+                  <OfficerAvatar name={t.name} size={36} />
+                  <span className="baye-roster-officer">
+                    <span className="baye-roster-name"><b>{t.name}</b>{b.units.find(unit => unit.side === b.playerSide)?.officerId === t.officerId && <em>主将</em>}</span>
+                    <span className="baye-roster-meta"><BattleTroopIcon image={artwork?.units} type={t.type} embarked={land(b, t) === 7} size={14} />{armsNames[t.type]} · {t.acted ? "已行动" : t.origin ? "移动待提交" : stateNames[t.state]}</span>
+                  </span>
+                  <span className="baye-roster-strength"><b>{shownArms(t).toLocaleString()}</b><span className="baye-roster-bar"><i style={{ width: `${Math.max(0, Math.min(100, shownArms(t) / Math.max(1, t.initialArms) * 100))}%` }} /></span></span>
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="baye-battle-unit-details" aria-label="选中武将情报">
+          <div className="baye-detail-heading">武将情报 <button type="button" className="baye-matchups-trigger" aria-haspopup="dialog" onClick={() => setMatchups(true)}>兵种克制 ↗</button></div>
           {u ? (
             <>
               <div className="baye-general">
-                <OfficerAvatar key={u.name} name={u.name} size={112} />
+                <OfficerAvatar key={u.name} name={u.name} size={56} />
                 <div>
                   <h3>{u.name}</h3>
                   <span>
-                    <BattleTroopIcon image={artwork?.units} type={u.type} size={20} /> {armsNames[u.type]} ·
+                    <BattleTroopIcon image={artwork?.units} type={u.type} embarked={land(b, u) === 7} size={20} /> {armsNames[u.type]} ·
                     Lv{u.level} · <GameIcon name={unitStateIcons[u.state] ?? 'govern'} size={15} />{stateNames[u.state]}
                   </span>
                   <small>
@@ -1340,12 +1389,12 @@ export function BattleScreen({
                   <IconLabel label="移动" /><b>{u.state === 3 ? 1 : u.move}</b>
                 </span>
               </div>
-              <div
+              <details
                 className={`baye-terrain-defense ${
                   land(b, u) === 5 ? "in-city" : ""
                 }`}
               >
-                <div>
+                <summary>
                   <span>
                     {land(b, u) === 5 ? "城池驻守" : "驻守地形"} ·{" "}
                     {terrainNames[land(b, u)]}
@@ -1356,7 +1405,7 @@ export function BattleScreen({
                       2
                     )}
                   </strong>
-                </div>
+                </summary>
                 <p>
                   当前攻击力 <b>{attackPower(b, u).toLocaleString()}</b>
                 </p>
@@ -1367,7 +1416,7 @@ export function BattleScreen({
                 {land(b, u) === 5 && (
                   <small>仅驻守城池格生效，周边部队不享受此加成。</small>
                 )}
-              </div>
+              </details>
               {mode === "attack" && (
                 <p className="muted">
                   <span className="baye-attack-range-key">金色格为普攻范围，双剑标记为可攻击敌军。{u.type === 2 ? '弓兵不能攻击相邻格。' : ''}</span>
@@ -1380,61 +1429,21 @@ export function BattleScreen({
                     .join(" · ") || "射程内暂无可攻击的敌军。"}
                 </p>
               )}
-              {mode === 'skill' && skill && ![22, 30].includes(skill) && <p className="muted baye-skill-target-key"><SkillIcon id={skill}/>紫色格为计谋范围，目标图标旁显示「{data.skills.find(s => s.id === skill)?.name}」的成功率。</p>}
+              {mode === 'skill' && skill && ![22, 30].includes(skill) && <p className="muted baye-skill-target-key"><SkillIcon id={skill}/>紫色格为计谋范围，目标格内叠加计谋图标，下方显示「{data.skills.find(s => s.id === skill)?.name}」的成功率。</p>}
             </>
           ) : (
             <p className="muted">
-              点击待命部队直接行军；点自身或按 Esc 打开右侧军令，点击敌将查看情报。
+              点击待命部队直接行军；点自身或按 Esc 打开军令菜单，点击敌将查看情报。
             </p>
           )}
-          <div className="baye-unit-list">
-            {own.map((t) => (
-              <button
-                key={t.officerId}
-                className={selected === t.officerId ? "active" : ""}
-                onClick={() => selectUnit(t)}
-              >
-                <span className="baye-roster-name">
-                  <BattleTroopIcon image={artwork?.units} type={t.type} size={18} />
-                  {t.name}
-                </span>
-                <span>
-                  {shownArms(t)}兵 · {t.acted ? "已动" : stateNames[t.state]}
-                </span>
-              </button>
-            ))}
-          </div>
-          <details className="baye-troop-matchups">
-            <summary>兵种克制 · 普攻倍率</summary>
-            <p>骑兵克步兵、步兵克弓兵、弓兵克骑兵，攻击倍率均为 ×1.2。</p>
-            <table>
-              <caption>行：攻击方 · 列：防守方</caption>
-              <thead>
-                <tr><th scope="col">攻／守</th>{armsNames.map(name => <th key={name} scope="col">{name}</th>)}</tr>
-              </thead>
-              <tbody>
-                {armsNames.map((name, attacker) => (
-                  <tr key={name}>
-                    <th scope="row">{name}</th>
-                    {data.constants.subdue[attacker].map((multiplier, defender) => (
-                      <td key={defender} className={multiplier > 1 ? 'is-strong' : multiplier < 1 ? 'is-weak' : undefined}>
-                        {multiplier.toFixed(1)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="muted">大于1为增伤，小于1为减伤。倍率作用于普攻的基础伤害，再加10点固定伤害；实际损兵还受兵力、攻防和地形影响。计谋按各自系数结算。</p>
-          </details>
-          <div
-            className="baye-battle-log"
-            aria-live="polite"
-          >
-            <h3>战报</h3>
-            {b.logs.slice(-8).map((text, i) => (
+          </section>
+          <div className="baye-battle-reference">
+          <details className="baye-battle-log">
+            <summary>战报 <span>{b.logs.length} 条</span></summary>
+            <div aria-live="polite">{b.logs.slice(-8).reverse().map((text, i) => (
               <p key={`${b.logs.length}-${i}`}>{text}</p>
-            ))}
+            ))}</div>
+          </details>
           </div>
         </aside>
       </div>
@@ -1506,11 +1515,37 @@ export function BattleScreen({
                 : "右键格子查看情报"}
             </span>
       </footer>
+      {matchups && (
+        <Dialog title="兵种克制 · 普攻倍率" onClose={() => setMatchups(false)} className="baye-matchups-dialog">
+          <section className="baye-troop-matchups">
+            <p>骑兵克步兵、步兵克弓兵、弓兵克骑兵，攻击倍率均为 ×1.2。</p>
+            <table>
+              <caption>行：攻击方 · 列：防守方</caption>
+              <thead>
+                <tr><th scope="col">攻／守</th>{armsNames.map(name => <th key={name} scope="col">{name}</th>)}</tr>
+              </thead>
+              <tbody>
+                {armsNames.map((name, attacker) => (
+                  <tr key={name}>
+                    <th scope="row">{name}</th>
+                    {data.constants.subdue[attacker].map((multiplier, defender) => (
+                      <td key={defender} className={multiplier > 1 ? 'is-strong' : multiplier < 1 ? 'is-weak' : undefined}>
+                        {multiplier.toFixed(1)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="muted">大于1为增伤，小于1为减伤。倍率作用于普攻的基础伤害，再加10点固定伤害；实际损兵还受兵力、攻防和地形影响。计谋按各自系数结算。</p>
+          </section>
+        </Dialog>
+      )}
       {inspectCell && (
         <Dialog title={`战场情报 · (${inspectCell.x}, ${inspectCell.y})`} onClose={() => setInspectCell(null)} className="baye-inspect-dialog">
               {inspectedUnit && <><div className="baye-hover-heading">
                 <OfficerAvatar name={inspectedUnit.name} size={40} />
-                <BattleTroopIcon image={artwork?.units} type={inspectedUnit.type} size={23} />
+                <BattleTroopIcon image={artwork?.units} type={inspectedUnit.type} embarked={land(b, inspectedUnit) === 7} size={23} />
                 <b>{inspectedUnit.name}</b>
                 <span
                   className={inspectedUnit.side === b.playerSide ? "" : "enemy"}

@@ -1,6 +1,7 @@
 import type { BattleEvent } from './types';
 import { data, stateNames, weatherNames } from './data';
 import { SKILL_HIT_PROGRESS } from './battlePresentation';
+import type { Float } from './battleFx';
 
 type SkillEvent = Extract<BattleEvent, { kind: 'skill' }>;
 type Effect = 'fire' | 'water' | 'wood' | 'trap' | 'stone' | 'arrows' | 'charge' | 'heal' | 'seal' | 'confuse' | 'veil' | 'weather' | 'scout' | 'neutral' | 'failed';
@@ -29,6 +30,22 @@ export function skillVisuals(event: SkillEvent): SkillVisual[] {
   if (event.intelligence) visuals.push({ id: event.actor, effect: 'scout', text: '敌粮已探明', color: '#d1bd88' });
   if (!visuals.length) visuals.push({ id: target, effect: 'neutral', text: '未产生变化', color: '#bfb8a5' });
   return visuals;
+}
+
+// Share the same single outcome cue across animated hits, skipped playback and
+// instant settlement. Stack secondary effects per troop, not across targets.
+export function skillFeedbackFloats(event: SkillEvent,
+  pointOf: (id: number) => { x: number; y: number }): Omit<Float, 'born'>[] {
+  const rows = new Map<number, number>();
+  return skillVisuals(event).map(visual => {
+    const point = pointOf(visual.id);
+    const row = rows.get(visual.id) ?? 0;
+    rows.set(visual.id, row + 1);
+    const text = /^−\d+$/.test(visual.text) ? `损兵 ${visual.text.slice(1)}`
+      : /^\+\d+$/.test(visual.text) ? `恢复 ${visual.text.slice(1)}` : visual.text;
+    return { x: point.x, y: point.y + 20 + row * 12, text, color: visual.color,
+      life: 850, size: 7, motion: 'settle' };
+  });
 }
 
 export function drawSkillEffect(c: CanvasRenderingContext2D, event: SkillEvent, progress: number,

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { commander, corpsName, policies, refreshCorps } from './corps';
+import { commander, corpsName, policies, refreshCorps, rulerCityId } from './corps';
 import { here } from './data';
 import { Dialog } from './Dialog';
 import { GameIcon, type GameIconName } from './GameIcon';
@@ -30,6 +30,8 @@ export function CorpsPanel({ state, onSave, onClose }: {
   const [notice, setNotice] = useState('');
   const citiesSection = useRef<HTMLElement>(null);
   const cities = state.cities.filter(c => c.forceId === state.playerForceId);
+  const rulerCity = rulerCityId(state);
+  const assignableCount = cities.filter(c => c.id !== rulerCity).length;
   const group = groups.find(g => g.id === selectedId);
   const owner = (id: number) => groups.find(g => g.cities.some(c => c.id === id));
   const direct = cities.filter(c => !owner(c.id));
@@ -38,7 +40,7 @@ export function CorpsPanel({ state, onSave, onClose }: {
   const leader = group && commander(state, group);
   const dirty = JSON.stringify(groups) !== JSON.stringify(state.corps ?? []);
   const emptyCount = groups.filter(g => !g.cities.length).length;
-  const available = cities.filter(c => owner(c.id)?.id !== group?.id);
+  const available = cities.filter(c => c.id !== rulerCity && owner(c.id)?.id !== group?.id);
   const filtered = available.filter(c => c.name.includes(query.trim()) && (source !== 'direct' || !owner(c.id)));
   const visibleMembers = members.filter(c => c.name.includes(query.trim()));
 
@@ -60,17 +62,23 @@ export function CorpsPanel({ state, onSave, onClose }: {
     onClose();
   }
   function assignPicked() {
-    if (!group || !picked.length) return;
+    const assignments = picked.filter(id => available.some(c => c.id === id));
+    if (!group || !assignments.length) return;
     const previous = new Map(groups.flatMap(g => g.cities.map(c => [c.id, c] as const)));
     setGroups(current => current.map(g => ({ ...g,
-      cities: [...g.cities.filter(c => !picked.includes(c.id)), ...(g.id === group.id ? picked.map(id => previous.get(id) ?? { id }) : [])],
+      cities: [...g.cities.filter(c => !assignments.includes(c.id)), ...(g.id === group.id ? assignments.map(id => previous.get(id) ?? { id }) : [])],
     })));
-    setNotice(`已将 ${picked.length} 座城池编入${corpsName(group.id)}，保存后生效。`);
+    setNotice(`已将 ${assignments.length} 座城池编入${corpsName(group.id)}，保存后生效。`);
     setPicked([]); setPicking(false); setQuery('');
   }
   function save() {
     const next = { ...state, corps: structuredClone(groups) };
-    refreshCorps(next); onSave(next); onClose();
+    refreshCorps(next);
+    next.logs = [...state.logs, { year: state.year, month: state.month,
+      text: `军团编制已更新 · ${next.corps.length}个军团 · ${next.corps.reduce((n, g) => n + g.cities.length, 0)}城委任 · 结束月份时自动执行`,
+      details: next.corps.map(g => `${corpsName(g.id)} · ${policies[g.policy]} · ${g.cities.map(c => state.cities[c.id].name).join('、')}`),
+    }];
+    onSave(next); onClose();
   }
   function cityFacts(id: number) {
     const officers = here(state, state.cities[id]);
@@ -92,8 +100,8 @@ export function CorpsPanel({ state, onSave, onClose }: {
             <span><b>{corpsName(g.id)}</b><small>{g.cities.length ? `${g.cities.length} 城 · ${policies[g.policy]}` : '待编入城池'}</small></span>
           </button>;
         })}
-        <button className="corps-create" disabled={groups.length >= cities.length} onClick={addGroup}>＋ 新建军团</button>
-        <p className="corps-nav-tip">委任在结束月份时执行。每城执行明细可在军情档案查看。</p>
+        <button className="corps-create" disabled={groups.length >= assignableCount} onClick={addGroup}>＋ 新建军团</button>
+        <p className="corps-nav-tip">君主所在城保持直辖，不可编入军团。委任在结束月份时执行，明细可在军情档案查看。</p>
       </aside>
       <main className="corps-detail" key={selectedId}>
         <section className="corps-overview">
@@ -115,7 +123,7 @@ export function CorpsPanel({ state, onSave, onClose }: {
                 <GameIcon name={policyDetails[id].icon} size={22}/><span><b>{policies[id]}</b><small>{policyDetails[id].description}</small></span><span className="corps-choice-mark" aria-hidden="true">{group.policy === id ? '✓' : ''}</span>
               </button>)}
             </div>
-            <p className="corps-rule"><GameIcon name="calendar" size={16}/>月末先救灾、补足驻将兵力，再按方针施政；仅使用待命武将。休养生息仅分配现有预备役。</p>
+            <p className="corps-rule"><GameIcon name="calendar" size={16}/>月末先救灾、补足驻将兵力，再按方针施政；仅使用待命武将，体力不足时自动花费本城金钱宴请后行动。休养生息仅分配现有预备役；逐将行动与收益见军团月报。</p>
           </section>
           <section className="corps-defense-section">
             <div><h4>默认守城方式</h4><p>遭到进攻时采用；可为下方城池单独设置。</p></div>
@@ -140,7 +148,7 @@ export function CorpsPanel({ state, onSave, onClose }: {
             <div className="corps-city-list">{visibleMembers.map(c => {
               const member = group?.cities.find(m => m.id === c.id);
               return <article className="corps-city-card" key={c.id}>
-                <div className="corps-city-identity"><GameIcon name="domestic" size={23}/><div><b>{c.name}</b>{cityFacts(c.id)}</div></div>
+                <div className="corps-city-identity"><GameIcon name="domestic" size={23}/><div><b>{c.name}</b>{c.id === rulerCity && <small> · 君主所在 · 不可编入军团</small>}{cityFacts(c.id)}</div></div>
                 {group && <div className="corps-city-controls"><div className="corps-segments" role="group" aria-label={c.name + '守城方式'}>{(['', 'manual', 'auto'] as const).map(mode => <button key={mode} className={(member?.defense ?? '') === mode ? 'is-selected' : ''} aria-pressed={(member?.defense ?? '') === mode} onClick={() => patch(group.id, { cities: group.cities.map(m => m.id === c.id ? { ...m, defense: mode || undefined } : m) })}>{mode ? defenseNames[mode] : `随军团 · ${defenseNames[group.defense]}`}</button>)}</div><button className="corps-release" aria-label={`将${c.name}移回直辖`} onClick={() => { patch(group.id, { cities: group.cities.filter(m => m.id !== c.id) }); setNotice(`${c.name}已移回君主直辖，保存后生效。`); }}>移回直辖</button></div>}
               </article>;
             })}</div>

@@ -1335,10 +1335,6 @@
   color: #c7cbb2;
   font-size: 13px;
 }
-.baye-troop-matchups summary {
-  cursor: pointer;
-  padding: 5px 0;
-}
 .baye-troop-matchups p {
   margin: 8px 0;
   line-height: 1.65;
@@ -3495,3 +3491,135 @@ button > .baye-icon { margin-right: 7px; }
   .baye-unit-command-menu .baye-command-menu-head small { font-size: 10px; }
   .baye-unit-command-menu .baye-menu-back { min-height: 28px; font-size: 11px; }
 }
+
+/* 顶部统览双方主将，侧栏让阵容、选将情报和战报各自分配空间。 */
+.baye-battle .topbar.baye-battle-header {
+  height: auto; min-height: 76px; display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 24px; padding: 8px 20px;
+}
+.baye-battle-heading { min-width: 0; }
+.baye-battle-heading > b { display: block; font: 22px var(--font-serif); color: #ead8b0; white-space: nowrap; }
+.baye-battle-heading > div { display: flex; align-items: center; gap: 10px; margin-top: 3px; font-size: 11px; color: #bcb69e; }
+.baye-battle-commanders { display: flex; align-items: stretch; justify-content: flex-start; gap: 12px; min-width: 0; }
+.baye-army-summary { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border: 1px solid #a995663d; border-left: 2px solid #a5b891; border-radius: 3px; background: #17281f60; min-width: 0; }
+.baye-army-summary.is-enemy { border-left-color: #cf9277; }
+.baye-battle .baye-commander-card { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0; height: auto; min-height: 36px; background: transparent; border: 0; text-align: left; }
+.baye-battle .baye-commander-card:disabled { opacity: 1; cursor: default; }
+.baye-commander-card .avatar { object-fit: cover; flex-shrink: 0; border: 1px solid #b39a665e; border-radius: 2px; }
+.baye-commander-identity { display: grid; gap: 2px; min-width: 0; }
+.baye-commander-identity small { color: #b8b59d; font-size: 9px; white-space: nowrap; }
+.baye-commander-identity b { font-size: 16px; color: #e9d8ad; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.baye-commander-identity .baye-army-note { font-size: 8px; color: #a5ab93; }
+.baye-army-totals { display: grid; gap: 4px; min-width: 86px; padding-left: 10px; border-left: 1px solid #a9956638; }
+.baye-army-totals > span { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; white-space: nowrap; }
+.baye-army-totals small { font-size: 10px; color: #aeb39b; }
+.baye-army-totals b { font-size: 13px; font-weight: 500; color: #e4d0a3; font-variant-numeric: tabular-nums; }
+.baye-commander-unknown { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; background: #23372d; border: 1px dashed #998a625e; color: #b0a382; font-size: 21px; }
+.baye-battle-header-actions { display: flex; justify-content: flex-end; }
+.baye-battle-header-actions > div { display: flex; align-items: center; gap: 6px; }
+.baye-battle .baye-battle-panel { min-height: 0; min-width: 0; padding: 18px 16px 14px; gap: 12px; overflow: hidden; }
+.baye-battle-panel > .baye-roster-heading { display: flex; align-items: end; justify-content: space-between; gap: 8px; padding-bottom: 10px; margin: 0; }
+.baye-roster-heading > div { display: grid; gap: 5px; }
+.baye-battle-panel .baye-roster-heading small { font-size: 10px; font-weight: 400; color: #aeb39b; }
+.baye-roster-heading b { font-size: 21px; font-weight: 500; }
+.baye-roster-heading em { font: 14px var(--font-serif); color: #bba77e; margin-left: 5px; }
+.baye-roster-heading > span { font-size: 11px; color: #b9c6a7; padding-bottom: 2px; white-space: nowrap; }
+.baye-battle-roster { flex: 1 1 0; min-height: 110px; overflow: hidden; }
+.baye-battle-panel .baye-unit-list { height: 100%; max-height: none; gap: 4px; padding-right: 4px; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.baye-battle-panel .baye-unit-list button {
+  display: flex; align-items: center; justify-content: flex-start; gap: 10px;
+  height: 50px; min-height: 50px; padding: 6px 10px; border: 1px solid #a995662b; background: #16271e80;
+  border-radius: 3px; text-align: left;
+}
+.baye-battle-panel .baye-unit-list button:hover { background: #40513b99; border-color: #bba77e80; }
+.baye-battle-panel .baye-unit-list button.active { background: #65583b66; border-color: #c8ab71; box-shadow: inset 3px 0 #d3b47b; }
+.baye-battle-panel .baye-unit-list .avatar { flex-shrink: 0; width: 36px; height: 36px; object-fit: cover; border-radius: 2px; }
+.baye-roster-officer { display: grid; gap: 5px; min-width: 0; flex: 1; }
+.baye-battle-panel .baye-roster-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.baye-roster-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e3d3af; font-size: 15px; font-weight: 500; }
+.baye-roster-name em { font-size: 9px; font-style: normal; color: #e2c58b; padding: 1px 4px; border: 1px solid #ad915c66; white-space: nowrap; }
+.baye-battle-panel .baye-roster-meta { display: flex; align-items: center; gap: 4px; font-size: 10px; color: #aeb39b; white-space: nowrap; }
+.baye-battle-panel .baye-roster-strength { display: grid; gap: 7px; width: 53px; text-align: right; flex-shrink: 0; }
+.baye-roster-strength > b { color: #dfd0a8; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.baye-roster-bar { display: block; height: 3px; width: 100%; background: #101d17; overflow: hidden; }
+.baye-roster-bar i { display: block; height: 100%; background: #a7b38b; }
+.has-acted .baye-roster-bar i { background: #7c826e; }
+.baye-battle-unit-details { box-sizing: border-box; flex: 0 1 clamp(200px, 30vh, 260px); min-height: 100px; overflow: auto; padding-top: 10px; border-top: 1px solid #b49a6544; overscroll-behavior: contain; }
+.baye-detail-heading { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; color: #ddc99c; }
+.baye-detail-heading small { font-size: 10px; color: #9ea88f; }
+.baye-battle-panel .baye-general { gap: 10px; padding-top: 0; }
+.baye-battle-panel .baye-general > .avatar { width: 48px; height: 48px; max-width: 48px; object-fit: cover; }
+.baye-battle-panel .baye-general h3 { margin-bottom: 3px; font-size: 20px; }
+.baye-battle-panel .baye-general span { font-size: 11px; }
+.baye-battle-panel .baye-general small { font-size: 10px; margin-top: 3px; }
+.baye-battle-panel .baye-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; margin: 10px 0; }
+.baye-battle-panel .baye-stats > span { flex-direction: row; align-items: center; gap: 4px; font-size: 10px; }
+.baye-battle-panel .baye-stats b { font-size: 12px; white-space: nowrap; }
+.baye-battle-panel .baye-stats .baye-icon { width: 12px; height: 12px; }
+.baye-battle-unit-details .baye-terrain-defense { padding: 8px; margin: 0; font-size: 11px; }
+.baye-battle-unit-details .baye-terrain-defense summary { cursor: pointer; color: #c9c4a4; }
+.baye-battle-unit-details .baye-terrain-defense summary strong { float: right; font-size: 11px; font-weight: 400; }
+.baye-battle-unit-details > .muted, .baye-battle-unit-details > p, .baye-battle-unit-details > .baye-general ~ p { font-size: 11px; line-height: 1.6; }
+.baye-battle-reference { display: flex; flex: none; align-items: flex-start; gap: 12px; border-top: 1px solid #b49a6544; padding-top: 9px; }
+.baye-battle-reference > details { flex: 1; min-width: 0; margin: 0; border: 0; padding: 0; min-height: 0; max-height: 160px; overflow: auto; font-size: 11px; }
+.baye-battle-reference summary { cursor: pointer; color: #bfb493; font-size: 11px; }
+.baye-battle-reference .baye-battle-log p { font-size: 11px; line-height: 1.5; }
+.baye-battle-log summary span { color: #919b85; margin-left: 5px; }
+@media (max-width: 1200px) {
+  .baye-battle .topbar.baye-battle-header { grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; padding: 8px 14px; }
+  .baye-battle-heading > b { font-size: 21px; }
+  .baye-army-summary { gap: 8px; padding: 6px 8px; }
+  .baye-commander-identity b { font-size: 16px; }
+
+}
+@media (max-width: 1000px) {
+  .baye-battle .topbar.baye-battle-header { grid-template-columns: minmax(0, 1fr) auto; }
+  .baye-battle-commanders { grid-column: 1 / -1; grid-row: 2; }
+  .baye-battle-heading > div { margin-top: 3px; }
+  .baye-battle-panel .baye-unit-list button { gap: 7px; padding-inline: 7px; }
+  .baye-battle-panel .baye-stats { gap: 8px; }
+}
+@media (max-width: 600px) {
+  .baye-battle .topbar.baye-battle-header { gap: 7px 8px; padding: 8px 10px; }
+  .baye-battle-heading > b { font-size: 18px; }
+  .baye-battle-heading > div { font-size: 10px; gap: 6px; }
+
+  .baye-battle .baye-battle-header-actions button { padding: 4px 6px; font-size: 10px; }
+  .baye-battle .baye-commander-card { min-height: 32px; padding: 0; gap: 5px; }
+  .baye-battle-commanders { gap: 6px; }
+  .baye-army-summary { flex: 1; padding: 5px; gap: 5px; }
+  .baye-army-totals { min-width: 62px; padding-left: 5px; }
+  .baye-army-totals > span { gap: 5px; }
+  .baye-army-totals small { font-size: 8px; }
+  .baye-army-totals b { font-size: 10px; }
+  .baye-commander-card .avatar, .baye-commander-unknown { width: 32px; height: 32px; }
+  .baye-commander-identity small { font-size: 8px; }
+  .baye-commander-identity b { font-size: 15px; }
+  .baye-commander-card .avatar, .baye-commander-unknown { width: 26px; height: 26px; }
+  .baye-battle-layout { grid-template-rows: minmax(220px, 1fr) minmax(200px, 42%); }
+  .baye-battle .baye-battle-panel { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px; }
+  .baye-battle-panel > .baye-roster-heading { grid-column: 1 / -1; padding-bottom: 5px; }
+  .baye-roster-heading > div { display: flex; align-items: center; gap: 8px; }
+  .baye-roster-heading b { font-size: 16px; }
+  .baye-battle-roster { min-height: 0; }
+  .baye-battle-unit-details { min-height: 0; border-top: 0; border-left: 1px solid #b49a6544; padding: 0 0 0 10px; }
+  .baye-battle-panel .baye-unit-list button { height: 44px; min-height: 44px; gap: 6px; padding: 5px; }
+  .baye-battle-panel .baye-unit-list .avatar { display: none; }
+  .baye-roster-name b { font-size: 13px; }
+  .baye-roster-name em { font-size: 8px; padding-inline: 2px; }
+  .baye-battle-panel .baye-roster-strength { width: 40px; }
+  .baye-roster-strength > b { font-size: 12px; }
+  .baye-battle-panel .baye-general > .avatar { width: 36px; height: 36px; }
+  .baye-battle-panel .baye-general h3 { font-size: 16px; }
+  .baye-battle-panel .baye-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .baye-battle-reference { grid-column: 1 / -1; padding-top: 5px; }
+}
+
+/* 克制表按需浮层查看，避免展开时挤压武将情报。 */
+.baye-detail-heading { align-items: center; }
+.baye-battle .baye-matchups-trigger { padding: 2px 6px; min-height: 24px; font-size: 11px; font-weight: 400; color: #d7c292; background: #a9956612; border: 1px solid #a9956644; border-radius: 3px; }
+.baye-matchups-trigger:hover { border-color: #c8ab71; }
+.baye-matchups-dialog { width: min(560px, calc(100vw - 24px)); }
+.baye-matchups-dialog .baye-troop-matchups { border: 0; padding: 0; }
+.baye-matchups-dialog .baye-troop-matchups th, .baye-matchups-dialog .baye-troop-matchups td { padding: 10px 0; }

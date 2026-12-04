@@ -14,6 +14,8 @@ const skills = original.skills.map(skill => {
   if (skill.id === 25) return { ...skill,
     description: '利用天籁之音迷惑目标敌军，使其陷入混乱。',
     ef: { ...skill.ef, aim: 0, aim_name: '敌方' } };
+  if (skill.id === 30) return { ...skill,
+    description: '侦知敌军粮草与主将身份，情报持续至当日结束。' };
   return skill;
 });
 export const data = { ...original, skills };

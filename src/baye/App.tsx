@@ -20,7 +20,7 @@ import { applyCommands } from "./commandBatch";
 import { INSPECT_MONTHLY_LIMIT, populationIncomeFactor, populationMonth, recruitQuota, recruitRemaining, recruitMax, recruitUnavailableReason } from "./population";
 import { endMonth, finishBattle, chooseSuccessor, aiNoteRulers } from "./turn";
 import { autoBattle, startBattle } from "./battle";
-import { load, save } from "./save";
+import { load, loadResume, save } from "./save";
 import { SaveManager, type SaveMode } from "./SaveManager";
 import { ImportSave } from "./ImportSave";
 import { WorldMap } from "./WorldMap";
@@ -50,7 +50,8 @@ import { CityProgress } from "./CityProgress";
 import { AudioSettings, useGameAudio, playGameCue } from "./GameAudio";
 import { CorpsPanel } from "./CorpsPanel";
 import { RulerSelection } from "./RulerSelection";
-import { refreshCorps } from "./corps";
+import { automaticDefense, corpsForCity, corpsName, policies, refreshCorps } from "./corps";
+import { recentMilitaryLogs } from "./militaryMessages";
 import "./baye.css";
 type Panel =
   | { kind: "result"; receipt: CommandReceipt }
@@ -296,7 +297,7 @@ export default function BayeApp({
       seasonIndex(state.month) !== seasonIndex(s.month)) {
       setSeasonTransition({ year: s.year, month: s.month });
     }
-    commit(s, s.phase === "orders");
+    commit(s, s.phase === "orders" && s.over === "playing");
   };
   const start = (id: number) => {
     const s = newGame(period, id, Math.floor(Math.random() * 0x7fffffff));
@@ -651,9 +652,9 @@ export default function BayeApp({
           <GameIcon name="crown" />新君登基
         </button>
         <button
-          disabled={!load(0)}
+          disabled={!loadResume()}
           onClick={() => {
-            const s = load(0);
+            const s = loadResume();
             if (s) {
               commit(s);
               setScreen("game");
@@ -874,6 +875,7 @@ export default function BayeApp({
       c = selected !== null ? state.cities[selected] : null;
     const cityOfficers = c?.forceId === state.playerForceId ? here(state, c) : [];
     const cityArms = cityOfficers.reduce((sum, officer) => sum + officer.arms, 0);
+    const cityCorps = c ? corpsForCity(state, c) : undefined;
     const hasCaptives = c
       ? state.officers.some((o) => o.status === "captive" && o.cityId === c.id)
       : false;
@@ -1001,7 +1003,7 @@ export default function BayeApp({
             <>
               <CitySatrap compact officer={cityOfficers.find((o) => o.id === c.satrapId)} />
               <div className="baye-header-city-details">
-              <div className="baye-header-city-title"><b>{c.name}</b><CityState state={c.state} /></div>
+              <div className="baye-header-city-title"><b>{c.name}</b><CityState state={c.state} />{cityCorps && <small title={`${policies[cityCorps.policy]} · 月末自动执行 · ${automaticDefense(state, c) ? '自动守城' : '亲自指挥'}`}>{corpsName(cityCorps.id)} · 已委任</small>}</div>
               <div className="baye-header-city-stats">
                 <span><IconLabel label="金钱" /><strong>{c.money.toLocaleString()}</strong></span>
                 <span><IconLabel label="粮草" /><strong>{c.food.toLocaleString()}</strong></span>
@@ -1165,11 +1167,9 @@ export default function BayeApp({
               </div>
               {showLogs && (
                 <div className="baye-log-preview" id="baye-recent-messages" aria-live="polite" aria-label="最近军情消息">
-                  {state.logs
-                    .slice(-6)
-                    .reverse()
+                  {recentMilitaryLogs(state)
                     .map((l, i) => (
-                      <button className="baye-log-entry" key={i} title={l.text} onClick={() => setPanel({ kind: 'report' })}>
+                      <button className="baye-log-entry" key={i} title={[l.text, ...(l.details ?? [])].join('\n')} onClick={() => setPanel({ kind: 'report' })}>
                         <small>
                           {l.year}.{String(l.month).padStart(2, "0")}
                         </small>

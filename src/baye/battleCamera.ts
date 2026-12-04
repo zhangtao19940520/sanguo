@@ -1,13 +1,13 @@
 export interface BattleCamera { zoom: number; x: number; y: number }
 export interface BoardSize { width: number; height: number }
-export const BATTLE_DEFAULT_ZOOM = 2.4;
+export const BATTLE_DEFAULT_ZOOM = 2;
 // WheelEvent deltaMode: pixels, lines, pages. Equal travel should yield equal zoom.
 export function battleWheelZoom(zoom: number, delta: number, mode: number, pageHeight: number) {
   const pixels = delta * (mode === 1 ? 16 : mode === 2 ? pageHeight : 1);
-  return Math.max(1, Math.min(3, zoom * Math.exp(-Math.max(-240, Math.min(240, pixels)) * .0015)));
+  return Math.max(1, Math.min(5, zoom * Math.exp(-Math.max(-240, Math.min(240, pixels)) * .0015)));
 }
 export function battleCamera(camera: BattleCamera, size: BoardSize): BattleCamera {
-  const zoom = Math.max(1, Math.min(3, camera.zoom));
+  const zoom = Math.max(1, Math.min(5, camera.zoom));
   const side = Math.max(1, Math.min(size.width, size.height)) * zoom;
   const clamp = (value: number, viewport: number) => viewport >= 1 ? 0.5 : Math.max(viewport / 2, Math.min(1 - viewport / 2, value));
   return { zoom, x: clamp(camera.x, size.width / side), y: clamp(camera.y, size.height / side) };
@@ -25,7 +25,7 @@ export function battleFrame(camera: BattleCamera, size: BoardSize) {
 }
 export function zoomBattleCamera(camera: BattleCamera, zoom: number, size: BoardSize, anchor = { x: size.width / 2, y: size.height / 2 }): BattleCamera {
   const before = battleFrame(camera, size);
-  const nextZoom = Math.max(1, Math.min(3, zoom));
+  const nextZoom = Math.max(1, Math.min(5, zoom));
   const nextSide = Math.max(1, Math.min(size.width, size.height)) * nextZoom;
   return battleCamera({
     zoom: nextZoom,

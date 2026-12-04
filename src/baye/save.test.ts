@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newGame, selectable } from './data';
 import { applyCommand } from './strategy';
-import { load, MAX_SAVE_BYTES, parseSave, save, serializeSave } from './save';
+import { chooseSuccessor, finishBattle, inherit } from './turn';
+import { startBattle } from './battle';
+import { here } from './data';
+import { load, loadResume, MAX_SAVE_BYTES, parseSave, save, serializeSave } from './save';
 
 function storage() {
   const values = new Map<string, string>();
@@ -70,5 +73,73 @@ describe('存档文件导入导出', () => {
     vi.stubGlobal('localStorage', { setItem: () => { throw new Error('quota'); } });
     const game = parseSave(serializeSave(newGame('1', 1, 42)));
     expect(save(game, 1)).toContain('存档失败');
+  });
+});
+
+
+describe('战败存档保护', () => {
+  it('守城失败后仍可保存读取，最后一城失守时保留战前自动档和所有手动档', () => {
+    const values = storage();
+    const game = newGame('1', 0, 42);
+    const city = game.cities.find(c => c.forceId === 0)!;
+    const from = game.cities.find(c => c.forceId !== null && c.forceId !== 0 && here(game, c).length)!;
+    const attacker = here(game, from)[0];
+    const order = { kind: 'battle' as const, cityId: from.id, targetId: city.id, officerId: attacker.id, forceId: from.forceId!, slot: 0, food: 1000 };
+    save(game);
+    for (const slot of [1, 2, 3]) save(game, slot);
+    const original = new Map(values);
+    game.battle = startBattle(game, order);
+    game.phase = 'battle';
+    game.battle.result = { winner: 0, reason: '守城失败' };
+    let finished = finishBattle(game);
+    if (finished.phase === 'succession') finished = chooseSuccessor(finished, finished.succession[0]);
+    expect(finished.cities[city.id].forceId).toBe(from.forceId);
+    expect(save(finished)).toBeNull();
+    expect(load(0)).not.toBeNull();
+    // 通过真实战斗结算触发最后一城失守。
+    const lastStand = structuredClone(game);
+    for (const other of lastStand.cities) if (other.id !== city.id && other.forceId === 0) other.forceId = from.forceId;
+    const lost = finishBattle(lastStand);
+    expect(lost.over).toBe('lose');
+    expect(save(lost)).not.toBeNull(); // 月末执行态禁止覆盖。
+    expect(save({ ...lost, phase: 'orders' })).toBeNull();
+    expect(load(0)?.over).toBe('playing');
+    for (const slot of [1, 2, 3]) expect(values.get('sgby.v2.' + slot)).toBe(original.get('sgby.v2.' + slot));
+  });
+
+  it('无效进度不会覆盖已有档位，自动档损坏可恢复上一份备份', () => {
+    const values = storage();
+    const game = newGame('1', 1, 42);
+    save(game);
+    save(game, 1);
+    const original = values.get('sgby.v2.1');
+    const next = structuredClone(game);
+    next.month++;
+    expect(save(next)).toBeNull();
+    expect(save({ ...next, cities: [] }, 1)).toContain('存档失败');
+    expect(values.get('sgby.v2.1')).toBe(original);
+    values.set('sgby.v2.0', '{');
+    expect(load(0)).toEqual(game);
+    values.delete('sgby.v2.0.backup');
+    expect(loadResume()).toEqual(game);
+    values.delete('sgby.v2.1');
+    save(next, 3);
+    expect(loadResume()).toEqual(next);
+  });
+
+  it('旧君主转投后继位不会制造重复势力编号，兼容修复同君主重复记录的旧档', () => {
+    storage();
+    const game = newGame('1', 1, 42);
+    const oldRuler = game.officers.find(o => o.id === 0)!;
+    oldRuler.forceId = game.playerForceId;
+    inherit(game, oldRuler.id);
+    expect(new Set(game.forces.map(f => f.id)).size).toBe(game.forces.length);
+    expect(game.forces.find(f => f.id === game.playerForceId)?.rulerId).toBe(oldRuler.id);
+    expect(save(game)).toBeNull();
+    expect(load(0)).toEqual(game);
+    game.forces.push({ ...game.forces[0] });
+    expect(parseSave(JSON.stringify(game)).forces).toHaveLength(game.forces.length - 1);
+    game.forces[game.forces.length - 1].rulerId = 2;
+    expect(() => parseSave(JSON.stringify(game))).toThrow('存档无效');
   });
 });

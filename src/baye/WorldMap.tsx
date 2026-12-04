@@ -14,6 +14,7 @@ import mediumCitadelUrl from './assets/citadel-medium-v2.png';
 import largeCitadelUrl from './assets/citadel-large-v2.png';
 import citadelBounds from './assets/citadel-bounds.json';
 import { here, ruler } from './data';
+import { corpsForCity, corpsName } from './corps';
 import { CityState, IconLabel } from './GameIcon';
 import { CityProgress } from './CityProgress';
 import { playGameCue } from './GameAudio';
@@ -404,6 +405,7 @@ export function WorldMap({
             const point = cityPoint(city.x, city.y);
             const { scale, wallW } = cityDimensions[cityTier(city.population)];
             const idleCount = city.forceId === state.playerForceId ? here(state, city, true).length : 0;
+            const corps = corpsForCity(state, city);
             return <g key={city.id} transform={`translate(${point.x} ${point.y}) scale(${scale * detailScale}) translate(${wallW / 2 - 2} -20)`}>
               <path d="M0 19V-2" stroke="#24342b" strokeWidth="2.4"/>
               <path d="M0 19V-2" stroke="#75634b" strokeWidth="1"/>
@@ -414,10 +416,10 @@ export function WorldMap({
                 <path d="M1 1.5Q4 .2 7 1.5v5Q4 5.5 1 7Z" fill="#fff1bc" opacity=".22"/>
                 <path d="m4 2 2 1.8L4 6 2.2 4Z" fill="#fff0c0"/>
               </g>
-              {idleCount > 0 && <g className="baye-city-idle-marker" transform="translate(10 17)">
-                <title>{city.name}：{idleCount}名武将本回合待行动</title>
-                <circle r="5.5" fill="#a33f30" stroke="#fff0ce" strokeWidth="1"/>
-                <text textAnchor="middle" dy=".35em" fill="#fff4db" fontSize="7" fontWeight="bold" fontFamily="sans-serif">待</text>
+              {(corps || idleCount > 0) && <g className="baye-city-idle-marker" transform="translate(10 17)">
+                <title>{corps ? `${city.name}：${corpsName(corps.id)}辖城` : `${city.name}：${idleCount}名武将本回合待行动`}</title>
+                <circle r={corps && corps.id >= 10 ? 7 : 5.5} fill={corps ? '#244f4a' : '#a33f30'} stroke="#fff0ce" strokeWidth="1"/>
+                <text textAnchor="middle" dy=".35em" fill="#fff4db" fontSize="7" fontWeight="bold" fontFamily="sans-serif">{corps ? corps.id : '待'}</text>
               </g>}
             </g>;
           })}
@@ -528,6 +530,7 @@ export function WorldMap({
             <span style={{ color: ruler(state, city.forceId)?.color }}>
               {ruler(state, city.forceId)?.name ?? '空城'}
             </span>
+            {ownCity && corpsForCity(state, city) && <small>{corpsName(corpsForCity(state, city)!.id)}</small>}
             <small><CityState state={city.state} /></small>
           </div>
           <CitySatrap compact officer={here(state, city).find((o) => o.id === city.satrapId)} />

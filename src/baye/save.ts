@@ -1,8 +1,9 @@
-import { policies } from './corps';
+import { policies, refreshCorps } from './corps';
 import type { Game } from './types';
 import { INSPECT_MONTHLY_LIMIT, ensurePopulationMonth } from './population';
 import { migrateUnavailableOfficers } from './migrateOfficers';
 const prefix = 'sgby.v2.';
+const autoBackupKey = prefix + '0.backup';
 export const MAX_SAVE_BYTES = 5 * 1024 * 1024;
 
 /** 与浏览器中的 v2 存档使用相同格式，旧版 v2 文件也可直接导入。 */
@@ -12,9 +13,16 @@ export function parseSave(text: string): Game {
   try { value = JSON.parse(text.replace(/^\uFEFF/, '')); }
   catch { throw new Error('无法解析存档，请选择导出的 JSON 存档文件'); }
   try {
+    // 旧版继位可能重复使用已灭亡君主的势力编号。仅合并同一君主的重复记录。
+    if (value && typeof value === 'object' && Array.isArray((value as Game).forces)) {
+      const game = value as Game;
+      game.forces = game.forces.filter((force, index, forces) => !force ||
+        !forces.slice(0, index).some(previous => previous && previous.id === force.id && previous.rulerId === force.rulerId));
+    }
     if (validGame(value)) {
       for (const city of value.cities) ensurePopulationMonth(city);
       migrateUnavailableOfficers(value);
+      refreshCorps(value);
       return value;
     }
   } catch { /* 不信任外部文件中的嵌套结构。 */ }
@@ -176,23 +184,40 @@ export function validGame(v: unknown): v is Game {
     new Set(s.orders.map((o) => o.slot)).size === s.orders.length
   );
 }
-export function load(slot: number): Game | null {
+function loadKey(key: string): Game | null {
   try {
-    const text = localStorage.getItem(prefix + slot);
+    const text = localStorage.getItem(key);
     if (!text) return null;
     return parseSave(text);
   } catch {
     return null;
   }
 }
+export function load(slot: number): Game | null {
+  return loadKey(prefix + slot) ?? (slot === 0 ? loadKey(autoBackupKey) : null);
+}
+
+/** 自动档不可用时，仍可从已有手动档继续，避免主菜单锁死。 */
+export function loadResume(): Game | null {
+  return load(0) ?? load(1) ?? load(2) ?? load(3);
+}
+
 export function save(s: Game, slot = 0): string | null {
   if (s.phase !== 'orders' || s.battle)
     return '战争及月末执行期间不可存档，刷新将恢复上个月度存档';
   try {
-    localStorage.setItem(prefix + slot, JSON.stringify(s));
+    const text = serializeSave(s);
+    if (slot === 0) {
+      if (s.over !== 'playing') return null;
+      const previous = loadKey(prefix + slot);
+      if (previous && previous.over === 'playing') {
+        localStorage.setItem(autoBackupKey, serializeSave(previous));
+      }
+    }
+    localStorage.setItem(prefix + slot, text);
     return null;
   } catch {
-    return '存档失败：浏览器存储空间不足或不可用';
+    return '存档失败：进度校验未通过或浏览器存储不可用，原存档已保留';
   }
 }
 export function remove(slot: number) {
