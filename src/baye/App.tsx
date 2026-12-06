@@ -1,4 +1,5 @@
 import { CityName } from "./CityName";
+import { CityNavigation } from "./CityNavigation";
 import { GameTitle } from "../ui/GameTitle";
 import { CityHoldings } from "./CityHoldings";
 import { ForceOverview } from "./ForceOverview";
@@ -37,6 +38,7 @@ import {
 import { CommandPanel } from "./CommandPanel";
 import { AllocatePanel } from "./AllocatePanel";
 import { OrderReportBar } from "./OrderReportBar";
+import { isCriticalReport, queueOrderReports, settledOwnershipReports, skipOrdinaryReports } from "./reportQueue";
 import { MilitaryReport } from "./MilitaryReport";
 import { BattleScreen } from "./BattleScreen";
 import { cityTier, tierNames } from "./art";
@@ -323,12 +325,13 @@ export default function BayeApp({
     if (!rest.length) finishReports();
   };
   const skipReports = () => {
-    setReports([]);
-    finishReports();
+    const remaining = skipOrdinaryReports(reports);
+    setReports(remaining);
+    if (!remaining.length) finishReports();
   };
-  const queueReports = (list: OrderReport[]) => {
+  const queueReports = (list: OrderReport[], settled: Game) => {
     if (list.length) {
-      setReports((q) => [...q, ...list]);
+      setReports((q) => queueOrderReports(q, settledOwnershipReports(list, settled)));
       setReportTotal((t) => t + list.length);
     }
   };
@@ -434,7 +437,7 @@ export default function BayeApp({
       commitTurn(s);
       setIncome(inc.length ? inc : null);
       setDisasters(dis.length ? dis : null);
-      queueReports(list);
+      queueReports(list, s);
     } finally {
       advancingRef.current = false;
       setAdvancing(false);
@@ -455,7 +458,7 @@ export default function BayeApp({
     commitTurn(s);
     setIncome(inc.length ? inc : null);
     setDisasters(dis.length ? dis : null);
-    queueReports(list);
+    queueReports(list, s);
   };
   const close = () => setPanel(null);
   /* 指令完毕：关闭成果/侦察回报时四门浮层自动收起；
@@ -490,6 +493,7 @@ export default function BayeApp({
       }
       /* 回报队列活跃时只响应确认/跳过，屏蔽其余战略快捷键。 */
       if (reports.length) {
+        if (isCriticalReport(reports[0])) return;
         if (k === "escape") {
           e.preventDefault();
           skipReports();
@@ -1120,34 +1124,9 @@ export default function BayeApp({
                   <small>领国</small>
                 </div>
                 <p className="muted">选择城池，下达军令。</p>
-                <div className="baye-city-list">
-                  {my.map((c) => {
-                    const officers = here(state, c);
-                    const idleCount = officers.filter((o) => !o.acted).length;
-                    return (
-                    <button key={c.id} onClick={() => selectCity(c.id)}
-                      className={idleCount === 0 ? "baye-city-no-idle" : undefined}>
-                      <span className="baye-city-list-name">
-                        <i style={{ background: force.color }} />
-                        {c.name}
-                      </span>
-                      <span className={`baye-city-action-badge ${idleCount === 0 ? "is-done" : "is-ready"}`}
-                        title={idleCount === 0 ? "本城没有待命武将，已下令或没有驻将" : `本城还有${idleCount}名武将尚未下令`}>
-                        {idleCount === 0 ? "✓ 无待命" : `待命 ${idleCount}`}
-                      </span>
-                      <small className="baye-city-list-totals">
-                        <span><b>{officers.length}</b> 将</span>
-                        <span>{officers
-                          .reduce((v, o) => v + o.arms, c.reserve)
-                          .toLocaleString()}{" "}
-                        兵</span>
-                      </small>
-                    </button>
-                  );
-                  })}
-                </div>
               </>
             )}
+            <CityNavigation state={state} selected={selected} onSelect={selectCity} />
             </div>
             <div className="baye-side-log">
               <div className="baye-log-heading">
@@ -1350,7 +1329,7 @@ export default function BayeApp({
                   commitTurn(s);
                   setIncome(inc.length ? inc : null);
                   setDisasters(dis.length ? dis : null);
-                  queueReports(list);
+                  queueReports(list, s);
                 }}
               >
                 {state.officers.find((o) => o.id === id)?.name}

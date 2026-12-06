@@ -2,6 +2,7 @@ import { original } from '../data/generated/baye';
 import type { Game, Officer, City } from './types';
 import { newPopulationMonth } from './population';
 import { assignForceColors } from './forceColors';
+import { updateSatraps } from './satrap';
 export { colors } from './forceColors';
 // Gameplay corrections live outside generated resources so regeneration keeps them.
 const skills = original.skills.map(skill => {
@@ -168,14 +169,7 @@ export function newGame(period: string, forceId: number, seed: number): Game {
     over: 'playing',
     succession: [],
   };
-  for (const c of s.cities) {
-    const list = here(s, c);
-    c.satrapId =
-      (
-        list.find((o) => o.id === ruler(s, c.forceId)?.rulerId) ??
-        list.sort((a, b) => b.iq - a.iq)[0]
-      )?.id ?? null;
-  }
+  updateSatraps(s);
   addLog(
     s,
     `${p.period_name} · ${

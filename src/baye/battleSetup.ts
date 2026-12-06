@@ -1,6 +1,14 @@
 import { here } from "./data";
 import type { Game } from "./types";
 
+/** 按初始兵力估算完整30天口粮，留1粮余量；实际消耗随战损下降。 */
+export function battleFoodRecommendation(troops: number, stock: number) {
+  const dailyFood = Math.floor(Math.sqrt(Math.max(0, troops)) / 3);
+  const requiredFood = troops > 0 ? dailyFood * 30 + 1 : 0;
+  const food = Math.min(requiredFood, Math.max(0, stock));
+  return { dailyFood, requiredFood, food, shortfall: requiredFood - food };
+}
+
 // Manual and automatic defense must use exactly the same selection checks.
 export function validateDefenders(
   state: Game,

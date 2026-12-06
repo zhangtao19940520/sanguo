@@ -4,6 +4,7 @@ import { labels } from "./strategy";
 import { GameIcon, commandIcons } from "./GameIcon";
 import type { OrderReport } from "./types";
 import { EliminationDialog } from "./EliminationDialog";
+import { Dialog } from "./Dialog";
 
 /* 月末回报弹窗：居中，左头像+名字，右回报文字，逐条确认。
    点击空白处＝下一条；右键/Esc＝跳过其余。 */
@@ -24,6 +25,21 @@ export function OrderReportBar({
   useEffect(() => {
     nextRef.current?.focus();
   }, [report]);
+  if (report.event === 'cityLost' || report.event === 'cityTransferred') return (
+    <Dialog title="军情急报 · 城池易主" className="baye-city-loss-dialog" key={report.cityId}>
+      <div className="baye-city-loss" role="alert">
+        <div className="baye-city-loss-seal" aria-hidden="true">急</div>
+        <p className="baye-city-loss-kicker">{report.event === 'cityLost' ? '我方失去城池' : '城池归属变更'}</p>
+        <h2>{report.cityName}</h2>
+        {report.ownership && <p className="baye-city-loss-ownership">
+          <span>{report.ownership.from}</span><span aria-hidden="true">→</span><strong>{report.ownership.to}</strong>
+        </p>}
+        <p className="baye-city-loss-message">{report.text}</p>
+        <button type="button" className="primary" data-autofocus onClick={onNext}>{report.event === 'cityLost' ? '确认失城军情' : '确认易主军情'}</button>
+        <small>此急报需单独确认，不能随普通回报跳过</small>
+      </div>
+    </Dialog>
+  );
   if (report.event === 'forceEliminated') return (
     <EliminationDialog message={report.text} actionLabel="确认" onAction={onNext} dismissible />
   );

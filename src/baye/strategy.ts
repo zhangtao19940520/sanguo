@@ -1,4 +1,5 @@
 import { randInt, pick } from "../engine/rng";
+import { cityTravelMonths } from "./travel";
 import { INSPECT_MONTHLY_LIMIT, ensurePopulationMonth, inspectPopulationGain, recruitMax, recruitPopulation, recruitUnavailableReason } from "./population";
 import {
   pickLine,
@@ -224,8 +225,10 @@ export function validate(
     if (c.kind === "recon" && !city.neighbors.includes(dest.id))
       return "只能侦察相邻非己方城";
     if (c.kind === "move" &&
-      (!city.neighbors.includes(dest.id) || (dest.forceId !== null && dest.forceId !== force)))
-      return "只能移动至相邻的己方城池或空城";
+      dest.forceId !== null && dest.forceId !== force)
+      return "只能移动至己方城池或空城";
+    if (c.kind === "move" && cityTravelMonths(s, city.id, dest.id) === null)
+      return "目标城池没有可达路线";
     if (
       c.kind === "transport" &&
       !city.neighbors.includes(dest.id)
@@ -278,7 +281,9 @@ function enqueue(s: Game, c: Command, forceId: number) {
   const used = new Set(s.orders.map((o) => o.slot));
   let slot = c.kind === "battle" ? 170 : 0;
   while (used.has(slot)) slot++;
-  s.orders.push({ ...c, forceId, slot });
+  s.orders.push({ ...c, forceId, slot,
+    ...(c.kind === "move" ? { remainingMonths: cityTravelMonths(s, c.cityId, c.targetId!) ?? 1 } : {}),
+  });
   s.officers.find((o) => o.id === c.officerId)!.acted = true;
 }
 export function make(s: Game, c: Command, forceId: number, ai = false, logCommand = true) {
@@ -428,7 +433,7 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
     t = s.officers.find((o) => o.id === c.targetId),
     dest = s.cities[c.targetId!];
   const mine = c.forceId === s.playerForceId;
-  /* 回报与月报日志同源同文案；仅玩家指令入收集器，AI 指令不弹回报。
+  /* 回报与月报日志同源同文案；玩家指令及导致玩家失城的策反入收集器。
      台词回报例外：纯表现层，说话人为武将本人，不写日志（见 officerLines.ts）。 */
   const pushAs = (
     speaker: Officer,
@@ -453,10 +458,16 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
     push(text, tone);
   };
   if (o.status !== "active" || o.forceId !== c.forceId) {
+    if (c.kind === "move") c.remainingMonths = 0;
     report(
       `${o.name}的${labels[c.kind]}取消：执行者已不在本势力任职。`,
       "bad"
     );
+    return;
+  }
+  if (c.kind === "move" && (c.remainingMonths ?? 1) > 1) {
+    c.remainingMonths = c.remainingMonths! - 1;
+    report(`${o.name}正在前往${dest?.name ?? "目标城池"}，还需${c.remainingMonths}个月。`);
     return;
   }
   const before = { logs: s.logs.length, money: city.money, food: city.food };
@@ -471,17 +482,21 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
       break;
 
     case "search": {
-      const r = randInt(s, 0, 3),
-        discovery = r === 1 ? randInt(s, 0, 149) : 0;
-      if (r === 2)
+      /* 搜将权重为 507/2000，即最初 1/8 × 1.3 × 1.3 × 1.2。
+         从空手分支挪出；道具仍为 250/2000，钱粮各 500/2000。
+         将/物分别抽原 150 门的偶/奇数，
+         保留智力门槛及伯乐规则，也保留奇数智力时原有的取整概率。 */
+      const r = randInt(s, 0, 1999),
+        discovery = r < 757 ? randInt(s, 0, 74) * 2 + (r < 507 ? 0 : 1) : 0;
+      if (r >= 757 && r < 1257)
         city.money = sat(
           city.money + 10 + randInt(s, 0, Math.max(1, o.iq * 2) - 1)
         );
-      else if (r === 3)
+      else if (r >= 1257 && r < 1757)
         city.food = sat(
           city.food + 10 + randInt(s, 0, Math.max(1, o.iq * 2) - 1)
         );
-      else if (r === 1 && discovery < o.iq) {
+      else if (r < 757 && discovery < o.iq) {
         if (discovery % 2 === 0) {
           const list = freeOfficersHere(s, city.id);
           if (list.length) {
@@ -496,11 +511,11 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
               push(text, "good");
               /* 原版：被找到武将本人表态（P_SAY_STR13–16 随机 4 选 1）。 */
               pushAs(t, pickLine(searchJoinLines), "good");
-            } else if (t.bole === null) {
-              /* 访到但被拒：原版搜索者报「城中找到 {名}」+ 武将拒仕台词
-                 （P_SAY_STR17–20）；此前该分支落「未有发现」兜底属误报。
-                 RNG 消耗顺序不变（上方短路判定已掷过 110 门）。 */
-              const text = `${o.name}访到${t.name}。`;
+            } else {
+              /* 伯乐只限制加入；已访到的武将均应报告，避免误报未有发现。 */
+              const text = t.bole === null
+                ? `${o.name}访到${t.name}。`
+                : `${o.name}访到${t.name}，但因伯乐不符，未能招揽。`;
               addLog(s, text);
               push(text, "info");
               pushAs(t, pickLine(searchRefuseLines), "bad");
@@ -551,7 +566,8 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
       }
       break;
     case "move":
-      if (dest && city.neighbors.includes(dest.id) && (dest.forceId === null || dest.forceId === o.forceId)) {
+      c.remainingMonths = 0;
+      if (dest && dest.id !== city.id && (dest.forceId === null || dest.forceId === o.forceId)) {
         dest.forceId = o.forceId;
         o.cityId = dest.id;
       } else o.cityId = city.id;
@@ -612,6 +628,19 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
           character: t.character,
           color: colors[s.forces.length % colors.length],
         });
+        const lostCity = old === s.playerForceId;
+        const text = `${o.name}对${tc.name}太守${t.name}策反成功，${t.name}携城及驻军自立；${tc.name}${lostCity ? "已脱离我方，" : "现"}归属${t.name}军。`;
+        addLog(s, text);
+        if (mine || lostCity) reports?.push({
+          ...(lostCity ? {
+            event: "cityLost" as const,
+            ownership: { from: ruler(s, old)?.name ?? "我方", to: t.name + "军" },
+          } : {}),
+          officerId: o.id, officerName: o.name, kind: c.kind,
+          cityId: tc.id, cityName: tc.name, text,
+          tone: lostCity ? "bad" : "good",
+        });
+        break;
       }
       const text = `${o.name}对${t.name}${labels[c.kind]}成功。`;
       addLog(s, text);
@@ -629,12 +658,23 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
           [10, 1, 20, 5, 15][ruler(s, t.forceId)?.character ?? 0]
       ) {
         const old = t.forceId;
+        const oldName = ruler(s, old)?.name ?? t.name + "军";
         for (const p of s.officers)
           if (p.forceId === old) {
             p.forceId = p.cityId !== null || p.id === t.id ? c.forceId : null;
             if (p.forceId === null) p.status = "free";
           }
-        for (const x of s.cities) if (x.forceId === old) x.forceId = c.forceId;
+        for (const x of s.cities) if (x.forceId === old) {
+          x.forceId = c.forceId;
+          const newName = ruler(s, c.forceId)?.name ?? "对方势力";
+          const text = `${o.name}劝降${t.name}成功，${t.name}举国归附；${x.name}由${oldName}转归${newName}。`;
+          addLog(s, text);
+          reports?.push({
+            event: 'cityTransferred', ownership: { from: oldName, to: newName },
+            officerId: t.id, officerName: t.name, kind: 'induce',
+            cityId: x.id, cityName: x.name, text, tone: mine ? 'good' : 'info',
+          });
+        }
         const text = `${t.name}举国归附。`;
         addLog(s, text);
         push(text, "good");

@@ -39,7 +39,7 @@ describe('侦察邻城', () => {
     expect(applyCommand(state, command).error).toBe('无需侦察己方城');
   });
 
-  it.each(['recon', 'battle', 'move'] as const)('%s 直接列出合法邻城，无目标时禁用确认', (kind) => {
+  it.each(['recon', 'battle'] as const)('%s 直接列出合法邻城，无目标时禁用确认', (kind) => {
     const { state, city } = fixture();
     const render = () => renderToStaticMarkup(createElement(CommandPanel, {
       state, cityId: city.id, kind,
@@ -52,14 +52,12 @@ describe('侦察邻城', () => {
     );
     for (const c of state.cities) {
       expect(options.includes(c.id)).toBe(
-        city.neighbors.includes(c.id) && (kind === 'move'
-          ? c.forceId === null || c.forceId === state.playerForceId
-          : c.forceId !== state.playerForceId),
+        city.neighbors.includes(c.id) && c.forceId !== state.playerForceId,
       );
     }
-    for (const id of city.neighbors) state.cities[id].forceId = kind === 'move' ? 2 : 1;
+    for (const id of city.neighbors) state.cities[id].forceId = 1;
     const empty = render();
-    expect(empty).toContain(`本城没有可${kind === 'move' ? '移动' : kind === 'battle' ? '进攻' : '侦察'}的邻城`);
+    expect(empty).toContain(`本城没有可${kind === 'battle' ? '进攻' : '侦察'}的邻城`);
     expect(empty).toContain('type="submit" disabled=""');
   });
 });

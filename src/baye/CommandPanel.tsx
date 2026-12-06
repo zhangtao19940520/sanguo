@@ -1,3 +1,4 @@
+import { cityTravelMonths } from "./travel";
 import { SatrapBadge, satrapFirst } from "./CitySatrap";
 import { useMemo, useState } from "react";
 import { OfficerMultiSelect } from "./OfficerMultiSelect";
@@ -10,6 +11,7 @@ import { applyCommand, cost, labels, DIPLOMACY_MIN_IQ } from "./strategy";
 import { OfficerAvatar } from "../ui/OfficerAvatar";
 import { GameIcon, IconLabel, commandIcons } from "./GameIcon";
 import { CityProgress } from "./CityProgress";
+import { battleFoodRecommendation } from "./battleSetup";
 import type { Game, Command, OrderKind } from "./types";
 import { INSPECT_MONTHLY_LIMIT, INSPECT_DEVOTION_LIMIT, inspectPopulationGain, populationMonth, recruitMax, recruitQuota } from "./population";
 export function CommandPanel({
@@ -51,7 +53,7 @@ export function CommandPanel({
       kind === "trade" || kind === "recruit" || kind === "treat" ? 1 : 0
     ),
     [food, setFood] = useState(
-      kind === "battle" ? Math.min(500, city.food) : 0
+      kind === "battle" ? battleFoodRecommendation(idle[0]?.arms ?? 0, city.food).food : 0
     ),
     [money, setMoney] = useState(0),
     [arms, setArms] = useState(0),
@@ -63,10 +65,17 @@ export function CommandPanel({
     [confirm, setConfirm] = useState(false);
   const o = state.officers.find((o) => o.id === officerId),
     co = cost(kind);
+  const selectedTroops = ids.reduce((sum, id) => sum + (state.officers.find(o => o.id === id)?.arms ?? 0), 0);
+  const foodRecommendation = battleFoodRecommendation(selectedTroops, city.food);
+  function selectBattleOfficers(next: number[]) {
+    setIds(next);
+    const troops = next.reduce((sum, id) => sum + (state.officers.find(o => o.id === id)?.arms ?? 0), 0);
+    setFood(battleFoodRecommendation(troops, city.food).food);
+  }
   const targetsCity = ["move", "transport", "battle", "recon"].includes(kind);
   const cityCards = ["move", "battle", "recon", "transport"].includes(kind);
-  const cityTargetLabel = kind === "transport" ? "输送目标城市" : kind === "move" ? "移动目标邻城" : kind === "recon" ? "侦察目标邻城" : "出征目标邻城";
-  const noCityTarget = kind === "transport" ? "本城没有相邻的己方城池" : kind === "move" ? "本城没有可移动的邻城" : `本城没有可${kind === "recon" ? "侦察" : "进攻"}的邻城`;
+  const cityTargetLabel = kind === "transport" ? "输送目标城市" : kind === "move" ? "移动目标城市" : kind === "recon" ? "侦察目标邻城" : "出征目标邻城";
+  const noCityTarget = kind === "transport" ? "本城没有相邻的己方城池" : kind === "move" ? "本城没有可移动的城池" : `本城没有可${kind === "recon" ? "侦察" : "进攻"}的邻城`;
   const cityTargets = targetsCity
     ? state.cities.filter(
         (c) =>
@@ -76,7 +85,7 @@ export function CommandPanel({
             : kind === "recon"
             ? city.neighbors.includes(c.id) && c.forceId !== state.playerForceId
             : kind === "move"
-            ? city.neighbors.includes(c.id) && (c.forceId === null || c.forceId === state.playerForceId)
+            ? cityTravelMonths(state, city.id, c.id) !== null && (c.forceId === null || c.forceId === state.playerForceId)
             : city.neighbors.includes(c.id) &&
               c.forceId === state.playerForceId)
       )
@@ -201,7 +210,7 @@ export function CommandPanel({
     battle:
       "仅邻城，最多10将。列表第一将为攻方主将，主将被击溃即败。进攻方向按城池位置自动决定。",
     transport: "仅可输送至相邻的己方城池。月末79%成功；失败时物资全部损失。",
-    move: "仅可移动至相邻的己方城池或空城，月末抵达；携带本部兵力。",
+    move: "仅可移动至己方城池或空城，不限邻城；按最短城池路线计时，每段相邻路程需1个月，携带本部兵力。",
     alienate: "成功只降低目标4点忠诚；保留原版扣敌将体力行为。",
     canvass: "招揽敌方非君主武将；修复智力门负数回绕。",
     subvert: "使敌方太守携所在一城自立，不能直接并入己方。",
@@ -293,7 +302,7 @@ export function CommandPanel({
                   type="button"
                   disabled={!idle.length}
                   onClick={() =>
-                    setIds(
+                    selectBattleOfficers(
                       [
                         ...ids,
                         ...idle
@@ -308,7 +317,7 @@ export function CommandPanel({
                 <button
                   type="button"
                   disabled={!ids.length}
-                  onClick={() => setIds([])}
+                  onClick={() => selectBattleOfficers([])}
                 >
                   取消全选
                 </button>
@@ -326,7 +335,7 @@ export function CommandPanel({
                     checked={ids.includes(p.id)}
                     disabled={!ids.includes(p.id) && ids.length >= 10}
                     onChange={(e) =>
-                      setIds(
+                      selectBattleOfficers(
                         e.target.checked
                           ? [...ids, p.id]
                           : ids.filter((id) => id !== p.id)
@@ -351,6 +360,11 @@ export function CommandPanel({
                       {ids[0] === p.id ? "主将" : "设主将"}
                     </button>
                   )}
+                  <span className="baye-officer-pick-stats">
+                    <span>武力 <b>{p.war}</b></span>
+                    <span>智力 <b>{p.iq}</b></span>
+                    <span>体力 <b>{p.thew}</b></span>
+                  </span>
                 </label>
               ))}
             </div>
@@ -404,11 +418,11 @@ export function CommandPanel({
                       预备役 {c.reserve.toLocaleString()} 人
                     </small>}
                   </span>
-                  <span className="baye-recon-status">{target === c.id ? "已选" : kind === "transport" ? "邻城" : "邻城"}</span>
+                  <span className="baye-recon-status">{kind === "move" ? `${cityTravelMonths(state, city.id, c.id)}个月${target === c.id ? " · 已选" : ""}` : target === c.id ? "已选" : "邻城"}</span>
                 </label>
                 );
               })}
-              {!cityTargets.length && <p className="muted">{noCityTarget}，{kind === "transport" ? "只能输送至相邻的己方城池。" : kind === "move" ? "只能选择相邻的己方城池或空城。" : "需与非己方城池直接相邻。"}</p>}
+              {!cityTargets.length && <p className="muted">{noCityTarget}，{kind === "transport" ? "只能输送至相邻的己方城池。" : kind === "move" ? "只能选择有可达路线的己方城池或空城。" : "需与非己方城池直接相邻。"}</p>}
             </div>
           </div>
         )}
@@ -692,7 +706,7 @@ export function CommandPanel({
               <span>携带粮草 · 库存{city.food}</span>
               <input
                 type="range"
-                min={kind === "battle" ? 1 : 0}
+                min={city.food > 0 && ids.length > 0 ? 1 : 0}
                 max={city.food}
                 value={food}
                 onChange={(e) => setFood(+e.target.value)}
@@ -700,23 +714,20 @@ export function CommandPanel({
               <input
                 aria-label="携带粮草数量"
                 type="number"
-                min={kind === "battle" ? 1 : 0}
+                min={city.food > 0 && ids.length > 0 ? 1 : 0}
                 max={city.food}
                 value={food}
                 onChange={(e) => setFood(+e.target.value)}
               />
             </label>
-            {kind === "battle" && (
-              <p className="muted">
-                所选兵力{" "}
-                {ids.reduce(
-                  (v, id) =>
-                    v + (state.officers.find((o) => o.id === id)?.arms ?? 0),
-                  0
-                )}{" "}
-                · 按原版八向阵型自动布阵
-              </p>
-            )}
+            <div className="baye-battle-food-advice" aria-live="polite">
+              <p className="muted">所选兵力 {selectedTroops.toLocaleString()} · 预计每日耗粮 {foodRecommendation.dailyFood.toLocaleString()}</p>
+              <p className="muted">按30天口粮推荐 {foodRecommendation.requiredFood.toLocaleString()} 粮（含1粮余量）；增减出征武将时自动更新，可手动调整。</p>
+              {foodRecommendation.shortfall > 0 && <p className="muted">库存不足推荐用量，已按库存推荐 {foodRecommendation.food.toLocaleString()} 粮，缺口 {foodRecommendation.shortfall.toLocaleString()} 粮。</p>}
+              <button type="button" disabled={food === foodRecommendation.food}
+                onClick={() => setFood(foodRecommendation.food)}>使用推荐粮草（{foodRecommendation.food.toLocaleString()}）</button>
+            </div>
+            <p className="muted">按原版八向阵型自动布阵</p>
           </>
         )}
         {kind === "transport" && (

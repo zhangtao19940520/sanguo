@@ -1,10 +1,13 @@
 import { randInt, pick } from '../engine/rng';
 import { addLog, here, ruler, sat, T, capacity, colors } from './data';
 import { make, execute } from './strategy';
+import { cityTravelMonths } from './travel';
 import { delegateCorps, refreshCorps, automaticDefense } from './corps';
 import { autoBattle, startBattle } from './battle';
 import { ensurePopulationMonth, newPopulationMonth, naturalGrowth, populationIncomeFactor, disasterPopulationLoss, recruitMax, recruitPopulation } from './population';
 import type { Game, Officer, Battle, OrderReport, IncomeEntry, DisasterEntry } from './types';
+import { updateSatraps } from './satrap';
+export { updateSatraps } from './satrap';
 export function strategyAI(s: Game, includePlayer = false) {
   for (const city of s.cities) {
     if (
@@ -49,6 +52,7 @@ export function strategyAI(s: Game, includePlayer = false) {
             (c) =>
               c.forceId === force &&
               c.id !== city.id &&
+              cityTravelMonths(s, city.id, c.id) !== null &&
               c.neighbors.some(
                 (id) =>
                   s.cities[id].forceId !== force &&
@@ -159,16 +163,6 @@ export function strategyAI(s: Game, includePlayer = false) {
         break;
       }
     }
-  }
-}
-export function updateSatraps(s: Game) {
-  for (const c of s.cities) {
-    const list = here(s, c);
-    c.satrapId =
-      (
-        list.find((o) => o.id === ruler(s, c.forceId)?.rulerId) ??
-        list.sort((a, b) => b.iq - a.iq)[0]
-      )?.id ?? null;
   }
 }
 export function checkGame(s: Game) {
@@ -335,7 +329,7 @@ export function settleMonth(s: Game, income?: IncomeEntry[], disasters?: Disaste
     else if ((c.state === 2 || c.state === 3) && r < c.avoid) c.state = 0;
     else if (c.state === 4 && r < c.devotion) c.state = 0;
   }
-  s.orders = [];
+  s.orders = s.orders.filter(order => order.kind === 'move' && (order.remainingMonths ?? 0) > 0);
   s.cursor = 0;
   s.phase = 'orders';
   s.logs = s.logs.slice(-800);
@@ -463,6 +457,8 @@ function capture(_s: Game, o: Officer, city: number) {
 }
 export function postBattle(s: Game, b: Battle, reports?: OrderReport[]) {
   const before = activeForces(s);
+  const ownedBefore = s.cities.filter(c => c.forceId === s.playerForceId).map(c => c.id);
+  const playerName = ruler(s, s.playerForceId)?.name ?? '我方';
   const city = s.cities[b.cityId],
     winner = b.result!.winner,
     winForce = winner === 0 ? b.attackerForceId : b.defenderForceId,
@@ -545,6 +541,22 @@ export function postBattle(s: Game, b: Battle, reports?: OrderReport[]) {
       } else inherit(s, candidates.sort((a, b) => b.iq - a.iq)[0].id, f.id);
     }
   }
+  for (const id of ownedBefore) {
+    const lost = s.cities[id];
+    if (lost.forceId === s.playerForceId) continue;
+    const newOwner = ruler(s, lost.forceId)?.name ?? '空城';
+    const reason = id === b.cityId
+      ? `守城战败（${b.result!.reason}）`
+      : '君主失位后无人继任，势力解散';
+    const text = `${lost.name}已脱离我方：${reason}。原属${playerName}，现归属${newOwner}。`;
+    addLog(s, text);
+    reports?.push({
+      event: 'cityLost', ownership: { from: playerName, to: newOwner },
+      officerId: b.units.find(u => u.side === winner)?.officerId ?? 0,
+      officerName: b.units.find(u => u.side === winner)?.name ?? '军情急报',
+      kind: 'battle', cityId: lost.id, cityName: lost.name, text, tone: 'bad',
+    });
+  }
   reportEliminations(s, before, reports);
   checkGame(s);
   updateSatraps(s);
@@ -568,6 +580,7 @@ export function inherit(s: Game, id: number, old = s.playerForceId) {
   for (const c of s.orders) if (c.forceId === old) c.forceId = forceId;
   if (s.playerForceId === old) s.playerForceId = forceId;
   o.devotion = 100;
+  updateSatraps(s);
   addLog(s, `${o.name}继任君主。`);
 }
 export function chooseSuccessor(s: Game, id: number, reports?: OrderReport[], income?: IncomeEntry[], disasters?: DisasterEntry[]) {

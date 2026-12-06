@@ -3,6 +3,7 @@ import { CitySatrap, SatrapBadge, satrapFirst } from "./CitySatrap";
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -95,144 +96,176 @@ export function WorldMap({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // Bake image filters once at source resolution, rather than filtering enlarged
+  // images again on every camera/hover update.
+  const atlasLayer = useMemo(() => {
+    if (!atlas) return null;
+    const layer = document.createElement('canvas');
+    layer.width = atlas.naturalWidth;
+    layer.height = atlas.naturalHeight;
+    const ctx = layer.getContext('2d')!;
+    ctx.filter = 'saturate(.82) brightness(.96) contrast(1.03)';
+    ctx.drawImage(atlas, 0, 0);
+    return layer;
+  }, [atlas]);
+  const citadelLayers = useMemo(() => citadels.map((image, tier) => {
+    if (!image) return null;
+    const source = citadelBounds[tier];
+    const layer = document.createElement('canvas');
+    layer.width = source.width;
+    layer.height = source.height;
+    const ctx = layer.getContext('2d')!;
+    ctx.filter = 'contrast(1.08) saturate(.9)';
+    ctx.drawImage(image, source.x, source.y, source.width, source.height,
+      0, 0, source.width, source.height);
+    return layer;
+  }), [citadels]);
   useLayoutEffect(() => {
     const c = canvas.current;
     if (!c) return;
-    const density = Math.max(
-      1,
-      Math.min(3, Math.max(size.w / W, size.h / H) * (window.devicePixelRatio || 1))
-    );
-    c.width = Math.round(W * density);
-    c.height = Math.round(H * density);
-    const ctx = c.getContext('2d')!;
-    ctx.setTransform(density, 0, 0, density, 0, 0);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = atlas ? '#d7d8c9' : '#101413';
-    ctx.fillRect(0, 0, W, H);
-    // Keep the loading frame dark until the atlas can be drawn with its overlays.
-    if (!atlas) return;
-    ctx.save();
-    ctx.translate(view.x, view.y);
-    ctx.scale(view.scale, view.scale);
-    if (atlas) {
-      ctx.filter = 'saturate(.82) brightness(.96) contrast(1.03)';
-      ctx.drawImage(atlas, 0, 0, W, H);
-      ctx.filter = 'none';
-      drawAtlasCaptions(ctx);
-    }
-    for (const city of state.cities) {
-      const p = cityPoint(city.x, city.y);
-      for (const id of roads ? city.neighbors : []) {
-        if (id < city.id) continue;
-        const t = state.cities[id],
-          q = cityPoint(t.x, t.y);
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.quadraticCurveTo(
-          (p.x + q.x) / 2 + 4,
-          (p.y + q.y) / 2 - 5,
-          q.x,
-          q.y
-        );
-        ctx.lineWidth = 1.7;
-        ctx.strokeStyle = '#b2a68970';
-        ctx.stroke();
-        ctx.lineWidth = 0.7;
-        ctx.strokeStyle = city.forceId === t.forceId ? '#786d51a0' : '#786d5166';
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-    }
-    for (const city of state.cities) {
-      const p = cityPoint(city.x, city.y),
-        tier = cityTier(city.population);
+    const frame = requestAnimationFrame(() => {
+      const density = Math.max(
+        1,
+        Math.min(3, Math.max(size.w / W, size.h / H) * (window.devicePixelRatio || 1))
+      );
+      const width = Math.round(W * density), height = Math.round(H * density);
+      if (c.width !== width) c.width = width;
+      if (c.height !== height) c.height = height;
+      const ctx = c.getContext('2d')!;
+      ctx.setTransform(density, 0, 0, density, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = atlas ? '#d7d8c9' : '#101413';
+      ctx.fillRect(0, 0, W, H);
+      // Keep the loading frame dark until the atlas can be drawn with its overlays.
+      if (!atlas) return;
       ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.scale(detailScale, detailScale);
-      ctx.translate(-p.x, -p.y);
-      if (city.id === selected || city.id === hover) {
-        ctx.fillStyle = '#a44d3420';
-        ctx.beginPath();
-        ctx.ellipse(p.x, p.y + 6, [22, 26, 31][tier], [9, 11, 13][tier], 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#a44d34b0';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.ellipse(p.x, p.y + 6, [22, 26, 31][tier], [9, 11, 13][tier], 0, 0, Math.PI * 2);
-        ctx.stroke();
+      ctx.translate(view.x, view.y);
+      ctx.scale(view.scale, view.scale);
+      if (atlasLayer) {
+        // Sample only the visible source rectangle into the fixed-size viewport.
+        ctx.drawImage(atlasLayer,
+          viewport.x / W * atlasLayer.width, viewport.y / H * atlasLayer.height,
+          viewport.width / W * atlasLayer.width, viewport.height / H * atlasLayer.height,
+          viewport.x, viewport.y, viewport.width, viewport.height);
+        drawAtlasCaptions(ctx);
       }
-      // Each population tier has its own town layout, anchored to the same city point.
-      const citadel = citadels[tier];
-      if (citadel) {
-        const width = [43, 57, 74][tier];
-        // Ignore generated transparent margins so every tier keeps its intended footprint.
-        const source = citadelBounds[tier];
-        const height = width * source.height / source.width;
-        // Keep warm masonry distinct from the cooler ink-wash mountain layer.
-        ctx.filter = 'contrast(1.08) saturate(.9)';
-        ctx.drawImage(citadel, source.x, source.y, source.width, source.height, p.x - width / 2, p.y + 11 - height, width, height);
-        ctx.filter = 'none';
+      for (const city of state.cities) {
+        const p = cityPoint(city.x, city.y);
+        for (const id of roads ? city.neighbors : []) {
+          if (id < city.id) continue;
+          const t = state.cities[id],
+            q = cityPoint(t.x, t.y);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.quadraticCurveTo(
+            (p.x + q.x) / 2 + 4,
+            (p.y + q.y) / 2 - 5,
+            q.x,
+            q.y
+          );
+          ctx.lineWidth = 1.7;
+          ctx.strokeStyle = '#b2a68970';
+          ctx.stroke();
+          ctx.lineWidth = 0.7;
+          ctx.strokeStyle = city.forceId === t.forceId ? '#786d51a0' : '#786d5166';
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
       }
-      // Keep the default label size, then scale names in proportion to the map.
-      ctx.save();
-      ctx.translate(p.x, p.y + 28);
-      const nameScale = Math.sqrt(view.scale / DEFAULT_MAP_ZOOM);
-      ctx.scale(nameScale, nameScale);
-      ctx.font = 'bold 14px "Kaiti SC","STKaiti","KaiTi","SGBY Serif",serif';
-      ctx.textAlign = 'center';
-      // Names sit directly on the silk; a soft light halo preserves mountain contrast.
-      ctx.shadowColor = '#eeeee0';
-      ctx.shadowBlur = 2;
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = '#eeeee099';
-      ctx.strokeText(city.name, 0, 0);
-      ctx.fillStyle = city.forceId === state.playerForceId ? '#8f3829' : '#303d33';
-      ctx.fillText(city.name, 0, 0);
-      ctx.restore();
-      ctx.shadowBlur = 0;
-      /* 己方兵力以暗底金字保留辨识度，按水墨城池屋顶高度留出间距。 */
-      let badgeLeft: number | null = null,
-        badgeBottom = 0;
-      if (city.forceId === state.playerForceId) {
-        ctx.font = 'bold 10px sans-serif';
+      for (const city of state.cities) {
+        const p = cityPoint(city.x, city.y),
+          tier = cityTier(city.population);
+        // Include room for the town, troop badge and name beyond its anchor.
+        const margin = 80 * detailScale;
+        if (p.x < viewport.x - margin || p.x > viewport.x + viewport.width + margin ||
+            p.y < viewport.y - margin || p.y > viewport.y + viewport.height + margin) continue;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(detailScale, detailScale);
+        ctx.translate(-p.x, -p.y);
+        if (city.id === selected || city.id === hover) {
+          ctx.fillStyle = '#a44d3420';
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y + 6, [22, 26, 31][tier], [9, 11, 13][tier], 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#a44d34b0';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y + 6, [22, 26, 31][tier], [9, 11, 13][tier], 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // Each population tier has its own town layout, anchored to the same city point.
+        const citadel = citadelLayers[tier];
+        if (citadel) {
+          const width = [43, 57, 74][tier];
+          // Ignore generated transparent margins so every tier keeps its intended footprint.
+          const source = citadelBounds[tier];
+          const height = width * source.height / source.width;
+          // Keep warm masonry distinct from the cooler ink-wash mountain layer.
+          ctx.drawImage(citadel, p.x - width / 2, p.y + 11 - height, width, height);
+        }
+        // Keep the default label size, then scale names in proportion to the map.
+        ctx.save();
+        ctx.translate(p.x, p.y + 28);
+        const nameScale = Math.sqrt(view.scale / DEFAULT_MAP_ZOOM);
+        ctx.scale(nameScale, nameScale);
+        ctx.font = 'bold 14px "Kaiti SC","STKaiti","KaiTi","SGBY Serif",serif';
         ctx.textAlign = 'center';
-        const arms = here(state, city)
-            .reduce((v, o) => v + o.arms, city.reserve)
-            .toLocaleString(),
-          bottom = p.y - [18, 25, 34][tier],
-          bw = ctx.measureText(arms).width + 10;
-        badgeLeft = p.x - bw / 2;
-        badgeBottom = bottom;
-        ctx.fillStyle = '#142923';
-        ctx.beginPath();
-        ctx.roundRect(badgeLeft, bottom - 16, bw, 16, 5);
-        ctx.fill();
-        ctx.strokeStyle = '#b2ab7544';
-        ctx.lineWidth = 0.5;
-        ctx.stroke();
-        ctx.fillStyle = '#f1d391';
-        ctx.fillText(arms, p.x, bottom - 5);
-      }
-      if (city.state) {
-        /* 灾害红点：己方贴徽章左缘外，敌城/空城维持原位。 */
-        ctx.fillStyle = '#d47759';
-        ctx.beginPath();
-        ctx.arc(
-          badgeLeft === null ? p.x - 21 : badgeLeft - 6,
-          badgeLeft === null ? p.y - 22 : badgeBottom - 8,
-          2.5,
-          0,
-          Math.PI * 2
-        );
-        ctx.fill();
+        // Names sit directly on the silk; a soft light halo preserves mountain contrast.
+        ctx.shadowColor = '#eeeee0';
+        ctx.shadowBlur = 2;
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = '#eeeee099';
+        ctx.strokeText(city.name, 0, 0);
+        ctx.fillStyle = city.forceId === state.playerForceId ? '#8f3829' : '#303d33';
+        ctx.fillText(city.name, 0, 0);
+        ctx.restore();
+        ctx.shadowBlur = 0;
+        /* 己方兵力以暗底金字保留辨识度，按水墨城池屋顶高度留出间距。 */
+        let badgeLeft: number | null = null,
+          badgeBottom = 0;
+        if (city.forceId === state.playerForceId) {
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          const arms = here(state, city)
+              .reduce((v, o) => v + o.arms, city.reserve)
+              .toLocaleString(),
+            bottom = p.y - [18, 25, 34][tier],
+            bw = ctx.measureText(arms).width + 10;
+          badgeLeft = p.x - bw / 2;
+          badgeBottom = bottom;
+          ctx.fillStyle = '#142923';
+          ctx.beginPath();
+          ctx.roundRect(badgeLeft, bottom - 16, bw, 16, 5);
+          ctx.fill();
+          ctx.strokeStyle = '#b2ab7544';
+          ctx.lineWidth = 0.5;
+          ctx.stroke();
+          ctx.fillStyle = '#f1d391';
+          ctx.fillText(arms, p.x, bottom - 5);
+        }
+        if (city.state) {
+          /* 灾害红点：己方贴徽章左缘外，敌城/空城维持原位。 */
+          ctx.fillStyle = '#d47759';
+          ctx.beginPath();
+          ctx.arc(
+            badgeLeft === null ? p.x - 21 : badgeLeft - 6,
+            badgeLeft === null ? p.y - 22 : badgeBottom - 8,
+            2.5,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        }
+        ctx.restore();
       }
       ctx.restore();
-    }
-    ctx.restore();
-  }, [state, selected, hover, view, roads, size, atlas, citadels, detailScale]);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [state, selected, hover, view, roads, size, atlas, atlasLayer, citadelLayers, detailScale]);
   const point = (e: React.PointerEvent | React.MouseEvent) => {
     const r = canvas.current!.getBoundingClientRect();
     return {
@@ -403,6 +436,9 @@ export function WorldMap({
           {state.cities.map((city) => {
             if (city.forceId === null) return null;
             const point = cityPoint(city.x, city.y);
+            const margin = 80 * detailScale;
+            if (point.x < viewport.x - margin || point.x > viewport.x + viewport.width + margin ||
+                point.y < viewport.y - margin || point.y > viewport.y + viewport.height + margin) return null;
             const { scale, wallW } = cityDimensions[cityTier(city.population)];
             const idleCount = city.forceId === state.playerForceId ? here(state, city, true).length : 0;
             const corps = corpsForCity(state, city);

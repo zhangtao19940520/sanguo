@@ -2,6 +2,7 @@ import { policies, refreshCorps } from './corps';
 import type { Game } from './types';
 import { INSPECT_MONTHLY_LIMIT, ensurePopulationMonth } from './population';
 import { migrateUnavailableOfficers } from './migrateOfficers';
+import { updateSatraps } from './satrap';
 const prefix = 'sgby.v2.';
 const autoBackupKey = prefix + '0.backup';
 export const MAX_SAVE_BYTES = 5 * 1024 * 1024;
@@ -22,6 +23,7 @@ export function parseSave(text: string): Game {
     if (validGame(value)) {
       for (const city of value.cities) ensurePopulationMonth(city);
       migrateUnavailableOfficers(value);
+      updateSatraps(value);
       refreshCorps(value);
       return value;
     }
@@ -171,6 +173,7 @@ export function validGame(v: unknown): v is Game {
           'alienate', 'canvass', 'subvert', 'induce', 'recon', 'recruit', 'allocate',
           'plunder', 'battle'].includes(o.kind) &&
         forceIds.has(o.forceId) &&
+        (o.remainingMonths === undefined || (o.kind === 'move' && integer(o.remainingMonths, 0, 37))) &&
         ['targetId', 'amount', 'money', 'food', 'arms', 'goodsId'].every(key => {
           const value = o[key as keyof typeof o];
           return value === undefined || integer(value);

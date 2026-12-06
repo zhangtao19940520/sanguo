@@ -173,7 +173,7 @@ describe('战略指令与月度结算', () => {
       }).error
     ).toBeTruthy();
   });
-  it('移动仅允许己方或空白邻城，拒绝远城及敌城且不扣资源', () => {
+  it('移动允许己方或空白远城，拒绝敌城且不扣资源', () => {
     const { s, city, officer } = setup();
     for (const c of s.cities) c.forceId = s.playerForceId;
     const neighbor = s.cities[city.neighbors[0]];
@@ -183,11 +183,12 @@ describe('战略指令与月度结算', () => {
     for (const forceId of [s.playerForceId, null]) {
       distant.forceId = forceId;
       const result = applyCommand(s, { ...command, targetId: distant.id });
-      expect(result.error).toBe('只能移动至相邻的己方城池或空城');
-      expect(result.state).toBe(s);
+      expect(result.error).toBeNull();
+      expect(result.state.orders[0].remainingMonths).toBeGreaterThan(1);
     }
     neighbor.forceId = 0;
-    expect(applyCommand(s, command).error).toBe('只能移动至相邻的己方城池或空城');
+    expect(applyCommand(s, command).error).toBe('只能移动至己方城池或空城');
+    expect(applyCommand(s, command).state).toBe(s);
   });
   it('调动在月末占空城，兵力随将保留', () => {
     const { s, city, officer } = setup();

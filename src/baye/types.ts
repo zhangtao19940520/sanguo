@@ -101,6 +101,7 @@ export interface Command {
 export interface Order extends Command {
   forceId: number;
   slot: number;
+  remainingMonths?: number;
 }
 export type CorpsPolicy = 'balanced' | 'devotion' | 'prevention' | 'farming' | 'commerce' | 'population';
 export type DefenseMode = 'manual' | 'auto';
@@ -198,7 +199,8 @@ export interface DisasterEntry {
 }
 /* 月末延迟指令结果回报：execute 的瞬态收集器出参，纯表现层，不入存档、不影响数值与 RNG。 */
 export interface OrderReport {
-  event?: 'forceEliminated' | 'officerDebut' | 'officerServiceDebut';
+  event?: 'forceEliminated' | 'officerDebut' | 'officerServiceDebut' | 'cityLost' | 'cityTransferred';
+  ownership?: { from: string; to: string };
   officerId: number;
   officerName: string;
   kind: OrderKind;

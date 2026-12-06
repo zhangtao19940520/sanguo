@@ -1,4 +1,5 @@
 import { BattleCommanders } from './BattleCommanders';
+import { battleRosterStatus, rosterStatuses } from './battleRosterStatus';
 import { BattleWeather } from './BattleWeather';
 import { BattleMinimap } from './BattleMinimap';
 import { BattleDayTransition } from './BattleDayTransition';
@@ -102,6 +103,7 @@ export function BattleScreen({
     [mode, setMode] = useState<"info" | "move" | "attack" | "skill">("info"),
     [skill, setSkill] = useState<number | null>(null),
     [confirm, setConfirm] = useState(false),
+    [confirmEndTurn, setConfirmEndTurn] = useState(false),
     [settings, setSettings] = useState(false),
     [help, setHelp] = useState(false),
     [matchups, setMatchups] = useState(false),
@@ -359,7 +361,10 @@ export function BattleScreen({
     id: number;
     artwork: BattleArtwork | null;
     canvas: HTMLCanvasElement;
+    viewKey: string;
   } | null>(null);
+  const renderCanvas = useRef<HTMLCanvasElement>(null);
+  const paintedFrame = useRef({ left: 0, top: 0, side: 768 });
   const canvas = useRef<HTMLCanvasElement>(null),
     map = grid(b),
     u = b.units.find((u) => u.officerId === selected);
@@ -463,11 +468,19 @@ export function BattleScreen({
       menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
     }
   }, [menu, selected]);
-  const endTurn = () => {
+  const readyUnits = b.units.filter(t => t.side === b.playerSide && battleRosterStatus(t) === 'ready');
+  const commitEndTurn = () => {
+    if (pending || b.result) return;
+    setConfirmEndTurn(false);
     setMenu(null);
     setMode("info");
     setSelected(null);
     issue({ kind: "end" });
+  };
+  const endTurn = () => {
+    if (pending || b.result) return;
+    if (readyUnits.length) setConfirmEndTurn(true);
+    else commitEndTurn();
   };
   const choose = (x: number, y: number) => {
     if (pending) {
@@ -519,31 +532,31 @@ export function BattleScreen({
     }
   };
   useLayoutEffect(() => {
-    const c = canvas.current;
+    const c = renderCanvas.current;
     if (!c) return;
-    // During an idle wheel gesture the existing bitmap follows the camera via
-    // its CSS transform. Refresh labels/idle animation when the gesture settles;
-    // active battle presentations must continue drawing throughout.
+    // During wheel motion, transform the last viewport bitmap; repaint at native
+    // resolution when it settles. Canvas allocation depends on the viewport,
+    // never on how large the entire zoomed battlefield would be.
     if (wheelMotion.current && !pending) return;
-    const density = Math.max(
-      1,
-      Math.min(8192 / 768, (mapFrame.side / 768) * (window.devicePixelRatio || 1) * 1.25)
-    );
-    // Render at the displayed physical resolution, growing in steps to avoid
-    // repeatedly reallocating the canvas during zoom.
-    const resolution = Math.min(8192, Math.ceil(768 * density / 768) * 768);
-    if (c.width !== resolution) c.width = resolution;
-    if (c.height !== resolution) c.height = resolution;
-    const ctx = c.getContext("2d")!;
-    ctx.setTransform(resolution / 768, 0, 0, resolution / 768, 0, 0);
-    // Avoid showing procedural terrain for a frame before the ink textures arrive.
+    const density = Math.min(2.5, (window.devicePixelRatio || 1) * 1.25,
+      Math.sqrt(12_000_000 / (boardDimensions.width * boardDimensions.height)));
+    const width = Math.ceil(boardDimensions.width * density);
+    const height = Math.ceil(boardDimensions.height * density);
+    if (c.width !== width) c.width = width;
+    if (c.height !== height) c.height = height;
+    c.style.transform = 'none';
+    paintedFrame.current = { left: mapFrame.left, top: mapFrame.top, side: mapFrame.side };
+    const ctx = c.getContext('2d')!;
+    const mapScale = mapFrame.side / 768;
+    const setMapTransform = (context: CanvasRenderingContext2D) =>
+      context.setTransform(density * mapScale, 0, 0, density * mapScale, density * mapFrame.left, density * mapFrame.top);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (artworkLoading) {
-      ctx.fillStyle = '#101413';
-      ctx.fillRect(0, 0, 768, 768);
+      ctx.fillStyle = '#101413'; ctx.fillRect(0, 0, width, height);
       return;
     }
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
+    ctx.imageSmoothingQuality = 'high';
     // Same crossed-sword silhouette as the battle command icon.
     const attackSwords = new Path2D('M4 3 8 4 20 19 18 21 5 7ZM20 3 16 4 4 19 6 21 19 7ZM3 16 8 21M16 20 21 16');
     const selectedSkillSymbol = skillSymbol(skill ?? 0);
@@ -576,15 +589,15 @@ export function BattleScreen({
       }
       ctx.restore();
     };
-    if (!terrainCanvas.current || terrainCanvas.current.id !== b.mapId || terrainCanvas.current.artwork !== artwork || terrainCanvas.current.canvas.width < c.width) {
-      const surface = document.createElement("canvas");
-      // Cache at the screen's physical resolution; grow in steps and reuse when zooming out.
-      surface.width = surface.height = Math.min(8192, Math.max(1536, Math.ceil(c.width / 768) * 768));
-      const backgroundContext = surface.getContext("2d")!;
-      backgroundContext.scale(surface.width / 768, surface.height / 768);
+    const viewKey = `${width}:${height}:${mapFrame.left}:${mapFrame.top}:${mapFrame.side}`;
+    if (!terrainCanvas.current || terrainCanvas.current.id !== b.mapId || terrainCanvas.current.artwork !== artwork || terrainCanvas.current.viewKey !== viewKey) {
+      const surface = terrainCanvas.current?.canvas ?? document.createElement('canvas');
+      surface.width = width; surface.height = height;
+      const backgroundContext = surface.getContext('2d')!;
+      setMapTransform(backgroundContext);
       backgroundContext.imageSmoothingQuality = 'high';
       drawBattlefield(backgroundContext, map, 24, artwork);
-      terrainCanvas.current = { id: b.mapId, artwork, canvas: surface };
+      terrainCanvas.current = { id: b.mapId, artwork, canvas: surface, viewKey };
     }
     const animateReady =
       animations &&
@@ -596,8 +609,10 @@ export function BattleScreen({
     let frame = 0,
       lastFrame = -Infinity;
     const draw = (time: number) => {
-      ctx.clearRect(0, 0, 768, 768);
-      ctx.drawImage(terrainCanvas.current!.canvas, 0, 0, 768, 768);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(terrainCanvas.current!.canvas, 0, 0);
+      setMapTransform(ctx);
       // A restrained grid keeps tactical coordinates readable over the continuous terrain.
       ctx.beginPath();
       for (let i = 0; i <= 32; i++) {
@@ -760,6 +775,11 @@ export function BattleScreen({
           ux = curEv.from.x + (curEv.to.x - curEv.from.x) * e;
           uy = curEv.from.y + (curEv.to.y - curEv.from.y) * e;
         }
+        const margin = 24;
+        const logicalLeft = -mapFrame.left * 768 / mapFrame.side;
+        const logicalTop = -mapFrame.top * 768 / mapFrame.side;
+        if (ux * 24 + 12 < logicalLeft - margin || ux * 24 + 12 > logicalLeft + boardDimensions.width * 768 / mapFrame.side + margin
+          || uy * 24 + 12 < logicalTop - margin || uy * 24 + 12 > logicalTop + boardDimensions.height * 768 / mapFrame.side + margin) continue;
         ctx.save();
         if (curEv?.kind === "defeat" && curEv.unit === t.officerId)
           ctx.globalAlpha = 1 - curT;
@@ -957,7 +977,7 @@ export function BattleScreen({
     return () => cancelAnimationFrame(frame);
   });
   useEffect(() => {
-    if (confirm || settings || help || matchups || inspectCell || b.result) return;
+    if (confirm || confirmEndTurn || settings || help || matchups || inspectCell || b.result) return;
     const key = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest("select,input"))
         return;
@@ -1053,7 +1073,10 @@ export function BattleScreen({
     const rect = e.currentTarget.getBoundingClientRect();
     return battlePointerCell({ x: e.clientX, y: e.clientY }, rect);
   };
-  const own = b.units.filter((t) => t.side === b.playerSide && t.state !== 8);
+  const own = b.units.filter((t) => t.side === b.playerSide)
+    .sort((a, c) => Number(a.state === 8) - Number(c.state === 8));
+  const rosterCounts = { ready: 0, acted: 0, defeated: 0, blocked: 0 };
+  own.forEach(t => rosterCounts[battleRosterStatus(t)]++);
   // Commands remain anchored beside the troop and use the engine availability checks.
   const commandControls = u && (<>
                   <div className="baye-orders-grid">
@@ -1145,7 +1168,7 @@ export function BattleScreen({
         <div ref={board} className="baye-board">
           <canvas
             ref={canvas}
-            style={{ width: 768, height: 768, left: 0, top: 0, transformOrigin: '0 0', transform: `translate(${mapFrame.left}px, ${mapFrame.top}px) scale(${mapFrame.side / 768})`, cursor: panning ? "grabbing" : "crosshair" }}
+            style={{ width: 768, height: 768, left: 0, top: 0, boxShadow: 'none', borderRadius: 0, transformOrigin: '0 0', transform: `translate(${mapFrame.left}px, ${mapFrame.top}px) scale(${mapFrame.side / 768})`, cursor: panning ? "grabbing" : "crosshair" }}
             width={768}
             height={768}
             onClick={(e) => {
@@ -1195,6 +1218,11 @@ export function BattleScreen({
             tabIndex={0}
             aria-label="32乘32原版布局战场，滚轮缩放，拖动平移，悬浮武将查看简报，左键确认，空闲时右键查看地形，指令中右键取消，I 查看光标格情报，方向键移动光标，回车选择"
           />
+
+          <canvas ref={renderCanvas} className="baye-battle-render" aria-hidden="true"
+            style={{ width: boardDimensions.width, height: boardDimensions.height, left: 0, top: 0,
+              pointerEvents: 'none', transformOrigin: '0 0', borderRadius: 0, boxShadow: 'none',
+              transform: `translate(${mapFrame.left - paintedFrame.current.left * mapFrame.side / paintedFrame.current.side}px, ${mapFrame.top - paintedFrame.current.top * mapFrame.side / paintedFrame.current.side}px) scale(${mapFrame.side / paintedFrame.current.side})` }} />
 
           <div className="baye-battle-map-tools" aria-label="战场视角" title="滚轮缩放 · 拖动平移 · 小地图定位">
             <button aria-label="缩小战斗地图" disabled={view.zoom <= 1} onClick={() => { stopWheelZoom(); setHoverCell(null); setCamera((current) => zoomBattleCamera(current, current.zoom / 1.2, boardDimensions)); }}>−</button>
@@ -1331,22 +1359,32 @@ export function BattleScreen({
         <aside className="baye-battle-panel">
           <div className="baye-panel-title baye-roster-heading">
             <div><small>出战阵容 · {b.playerSide === 0 ? "攻方" : "守方"}</small><b>我军诸将 <em>{own.length}</em></b></div>
-            <span>{own.filter(t => !t.acted && ![1, 6, 8].includes(t.state)).length} 将待命</span>
+            <span>{own.length - rosterCounts.defeated} 将在阵</span>
           </div>
           <section className="baye-battle-roster" aria-label="我军出战武将">
+            <div className="baye-roster-status-summary" aria-label="我军行动状态统计">
+              {(['ready', 'acted', 'defeated', ...(rosterCounts.blocked ? ['blocked' as const] : [])] as const).map(status => (
+                <span key={status} className={`is-${status}`}><span aria-hidden="true">{rosterStatuses[status].symbol}</span>{rosterStatuses[status].label}<b>{rosterCounts[status]}</b></span>
+              ))}
+            </div>
             <div className="baye-unit-list">
-              {own.map((t) => (
+              {own.map((t) => {
+                const status = battleRosterStatus(t);
+                return (
                 <button key={t.officerId} type="button" aria-pressed={selected === t.officerId}
-                  className={`${selected === t.officerId ? "active" : ""}${t.acted ? " has-acted" : ""}`}
+                  disabled={status === 'defeated'}
+                  aria-label={`${t.name}，${rosterStatuses[status].label}${t.origin && status === 'ready' ? '，移动待提交' : ''}`}
+                  className={`is-${status}${selected === t.officerId ? " active" : ""}${t.acted ? " has-acted" : ""}`}
                   onClick={() => selectUnit(t)}>
                   <OfficerAvatar name={t.name} size={36} />
                   <span className="baye-roster-officer">
                     <span className="baye-roster-name"><b>{t.name}</b>{b.units.find(unit => unit.side === b.playerSide)?.officerId === t.officerId && <em>主将</em>}</span>
-                    <span className="baye-roster-meta"><BattleTroopIcon image={artwork?.units} type={t.type} embarked={land(b, t) === 7} size={14} />{armsNames[t.type]} · {t.acted ? "已行动" : t.origin ? "移动待提交" : stateNames[t.state]}</span>
+                    <span className="baye-roster-meta"><span className="baye-roster-status"><span aria-hidden="true">{rosterStatuses[status].symbol}</span>{rosterStatuses[status].label}</span><BattleTroopIcon image={artwork?.units} type={t.type} embarked={status !== 'defeated' && land(b, t) === 7} size={14} />{armsNames[t.type]}</span>
+                    {(t.state !== 0 && status !== 'defeated' || t.origin && status === 'ready') && <span className="baye-roster-condition">{t.origin && status === 'ready' ? '移动待提交' : stateNames[t.state]}</span>}
                   </span>
                   <span className="baye-roster-strength"><b>{shownArms(t).toLocaleString()}</b><span className="baye-roster-bar"><i style={{ width: `${Math.max(0, Math.min(100, shownArms(t) / Math.max(1, t.initialArms) * 100))}%` }} /></span></span>
                 </button>
-              ))}
+              );})}
             </div>
           </section>
           <section className="baye-battle-unit-details" aria-label="选中武将情报">
@@ -1590,6 +1628,16 @@ export function BattleScreen({
                   ? ` · 计谋成功率 ${formatSkillChance(skillSuccessChance(u, inspectedUnit, skill))}` : ''}
               </small></>}
               <TerrainDetails terrain={land(b, inspectCell)} selectedType={inspectedUnit?.type ?? u?.type} />
+        </Dialog>
+      )}
+      {confirmEndTurn && (
+        <Dialog title="仍有武将待行动，确认结束回合？" onClose={() => setConfirmEndTurn(false)}>
+          <p>我军还有 <b>{readyUnits.length}</b> 名武将待行动：{readyUnits.map(t => t.name).join('、')}。</p>
+          <p>结束回合将跳过这些武将本回合剩余的行动机会。</p>
+          <div className="baye-actions">
+            <button data-autofocus onClick={() => setConfirmEndTurn(false)}>继续行动</button>
+            <button className="primary" onClick={commitEndTurn}>仍然结束回合</button>
+          </div>
         </Dialog>
       )}
       {confirm && (
