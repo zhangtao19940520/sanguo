@@ -39,6 +39,7 @@ import { CommandPanel } from "./CommandPanel";
 import { AllocatePanel } from "./AllocatePanel";
 import { OrderReportBar } from "./OrderReportBar";
 import { isCriticalReport, queueOrderReports, settledOwnershipReports, skipOrdinaryReports } from "./reportQueue";
+import { SearchResultText } from './SearchResultText';
 import { MilitaryReport } from "./MilitaryReport";
 import { BattleScreen } from "./BattleScreen";
 import { cityTier, tierNames } from "./art";
@@ -1152,7 +1153,7 @@ export default function BayeApp({
                         <small>
                           {l.year}.{String(l.month).padStart(2, "0")}
                         </small>
-                        <span>{l.text}</span>
+                        <span><SearchResultText text={l.text} /></span>
                       </button>
                     ))}
                   {!state.logs.length && <p className="baye-log-empty">暂无新军情</p>}

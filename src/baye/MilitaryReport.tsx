@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Dialog } from './Dialog';
 import { GameIcon, type GameIconName } from './GameIcon';
 import type { Log } from './types';
+import { SearchResultText } from './SearchResultText';
 
 const categories = [
   { id: 'all', label: '全部', icon: 'report' },
@@ -80,7 +81,7 @@ export function MilitaryReport({ logs, onClose }: { logs: Log[]; onClose: () => 
               return (
                 <article className={`baye-military-entry is-${entry.category}`} key={entry.id}>
                   <span className="baye-military-entry-icon"><GameIcon name={item.icon} size={18} /></span>
-                  <div><span className="baye-military-tag">{item.label}</span>{entry.details ? <details><summary>{entry.text}</summary>{entry.details.map((line, index) => <span key={index} style={{ display: "block", paddingBlock: 2 }}>{line}</span>)}</details> : <p>{entry.text}</p>}</div>
+                  <div><span className="baye-military-tag">{item.label}</span>{entry.details ? <details><summary><SearchResultText text={entry.text} /></summary>{entry.details.map((line, index) => <span key={index} style={{ display: "block", paddingBlock: 2 }}><SearchResultText text={line} /></span>)}</details> : <p><SearchResultText text={entry.text} /></p>}</div>
                 </article>
               );
             })}

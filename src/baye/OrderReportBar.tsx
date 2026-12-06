@@ -5,6 +5,7 @@ import { GameIcon, commandIcons } from "./GameIcon";
 import type { OrderReport } from "./types";
 import { EliminationDialog } from "./EliminationDialog";
 import { Dialog } from "./Dialog";
+import { SearchResultText } from './SearchResultText';
 
 /* 月末回报弹窗：居中，左头像+名字，右回报文字，逐条确认。
    点击空白处＝下一条；右键/Esc＝跳过其余。 */
@@ -71,7 +72,7 @@ export function OrderReportBar({
             <GameIcon name={debut ? 'officer' : commandIcons[report.kind]} size={16} />
             {report.cityName} · {debut ? debutTitle : report.kind === 'battle' ? '战报' : labels[report.kind]} · 第 {index}/{total} 条
           </small>
-          <p>{report.text}</p>
+          <p><SearchResultText text={report.text} /></p>
         </div>
         <div className="baye-report-actions" onClick={(e) => e.stopPropagation()}>
           <button type="button" onClick={onSkip}>

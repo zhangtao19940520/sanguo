@@ -1,4 +1,5 @@
 import { cityTravelMonths } from "./travel";
+import { MoveCityMap } from "./MoveCityMap";
 import { SatrapBadge, satrapFirst } from "./CitySatrap";
 import { useMemo, useState } from "react";
 import { OfficerMultiSelect } from "./OfficerMultiSelect";
@@ -62,7 +63,8 @@ export function CommandPanel({
     [ids, setIds] = useState<number[]>(
       kind === "battle" && idle.length ? [idle[0].id] : []
     ),
-    [confirm, setConfirm] = useState(false);
+    [confirm, setConfirm] = useState(false),
+    [cityView, setCityView] = useState<'list' | 'map'>('list');
   const o = state.officers.find((o) => o.id === officerId),
     co = cost(kind);
   const selectedTroops = ids.reduce((sum, id) => sum + (state.officers.find(o => o.id === id)?.arms ?? 0), 0);
@@ -399,6 +401,13 @@ export function CommandPanel({
               <b>{kind === "transport" ? "输送目标" : kind === "move" ? "移动目标" : kind === "recon" ? "侦察邻城" : "出征目标"}</b>
               <span>{cityTargets.length} 座可选 · 单选</span>
             </div>
+            {kind === "move" && <div className="baye-move-view-toggle" role="group" aria-label="移动目标视角">
+              <button type="button" aria-pressed={cityView === 'list'} onClick={() => setCityView('list')}>列表视角</button>
+              <button type="button" aria-pressed={cityView === 'map'} onClick={() => setCityView('map')}>地图视角</button>
+            </div>}
+            {kind === "move" && cityView === 'map' ? (
+              <MoveCityMap state={state} origin={city} targets={cityTargets} selected={target} onSelect={setTarget} />
+            ) : (
             <div className="baye-recon-grid" role="radiogroup" aria-label={cityTargetLabel}>
               {cityTargets.map((c) => {
                 const stationed = kind === "move" ? here(state, c) : [];
@@ -424,6 +433,7 @@ export function CommandPanel({
               })}
               {!cityTargets.length && <p className="muted">{noCityTarget}，{kind === "transport" ? "只能输送至相邻的己方城池。" : kind === "move" ? "只能选择有可达路线的己方城池或空城。" : "需与非己方城池直接相邻。"}</p>}
             </div>
+            )}
           </div>
         )}
         {requiresTarget && kind !== "surrender" && !cityCards && !diplomacy && (
