@@ -51,7 +51,7 @@ describe('失城急报', () => {
     for (const city of s.cities) city.forceId = cao.id;
     nanpi.forceId = old.id;
     const source = s.cities.find(c => c.id !== nanpi.id)!;
-    Object.assign(actor, { cityId: source.id, iq: 100 });
+    Object.assign(actor, { cityId: source.id, iq: 100, arms: 30000 });
     Object.assign(target, { cityId: nanpi.id, iq: 60 });
     old.character = 3;
     const order = { kind: 'induce' as const, cityId: source.id, officerId: actor.id,

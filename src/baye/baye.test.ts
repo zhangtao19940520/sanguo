@@ -522,7 +522,16 @@ describe('外交执行武将智力门槛', () => {
       (kind === 'induce' ? o.id === enemyForce.rulerId : o.id !== enemyForce.rulerId)
     )!;
     target.acted = false;
-    if (kind === 'subvert') s.cities[target.cityId!].satrapId = target.id;
+    if (kind === 'subvert') {
+      s.cities[target.cityId!].satrapId = target.id;
+      target.devotion = 40;
+    }
+    if (kind === 'induce') {
+      for (const c of s.cities) c.forceId = s.playerForceId;
+      s.cities[target.cityId!].forceId = enemyForce.id;
+      for (const o of s.officers) if (o.forceId === enemyForce.id) o.arms = 0;
+      officer.arms = 1000;
+    }
     const command = { kind, cityId: city.id, officerId: officer.id, targetId: target.id };
     officer.iq = 59;
     const rejected = applyCommand(s, command);

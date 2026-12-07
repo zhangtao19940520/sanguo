@@ -1,6 +1,7 @@
 import { randInt, pick } from '../engine/rng';
 import { addLog, here, ruler, sat, T, capacity, colors } from './data';
-import { make, execute } from './strategy';
+import { make, execute, DIPLOMACY_MIN_IQ } from './strategy';
+import { induceStrength, SUBVERT_DEVOTION_LIMIT } from './diplomacy';
 import { cityTravelMonths } from './travel';
 import { delegateCorps, refreshCorps, automaticDefense } from './corps';
 import { autoBattle, startBattle } from './battle';
@@ -9,6 +10,8 @@ import type { Game, Officer, Battle, OrderReport, IncomeEntry, DisasterEntry } f
 import { updateSatraps } from './satrap';
 export { updateSatraps } from './satrap';
 export function strategyAI(s: Game, includePlayer = false) {
+  // 每势力每月最多一次携城策反或举国劝降，避免按城、按将叠加概率。
+  const territorialDiplomacy = new Set<number>();
   for (const city of s.cities) {
     if (
       city.forceId === null ||
@@ -84,11 +87,14 @@ export function strategyAI(s: Game, includePlayer = false) {
           p.forceId = force;
           continue;
         }
+        if (o.iq < DIPLOMACY_MIN_IQ) continue;
         const k = randInt(s, 0, 7);
         if (k < 3 || k === 7) continue;
         const kind = (['alienate', 'canvass', 'subvert', 'induce'] as const)[
           k - 3
         ];
+        const territorial = kind === 'subvert' || kind === 'induce';
+        if (territorial && territorialDiplomacy.has(force)) continue;
         const targets = s.officers.filter(
           (o) =>
             o.status === 'active' &&
@@ -99,9 +105,11 @@ export function strategyAI(s: Game, includePlayer = false) {
             (kind === 'induce'
               ? ruler(s, o.forceId)?.rulerId === o.id
               : ruler(s, o.forceId)?.rulerId !== o.id) &&
-            (kind !== 'subvert' || s.cities.some((c) => c.satrapId === o.id)),
+            (kind !== 'subvert' || (o.devotion <= SUBVERT_DEVOTION_LIMIT &&
+              s.cities.some((c) => c.satrapId === o.id && c.forceId === o.forceId))) &&
+            (kind !== 'induce' || induceStrength(s, force, o.forceId).eligible),
         );
-        if (targets.length)
+        if (targets.length) {
           make(
             s,
             {
@@ -113,6 +121,8 @@ export function strategyAI(s: Game, includePlayer = false) {
             force,
             true,
           );
+          if (territorial) territorialDiplomacy.add(force);
+        }
       }
     } else {
       const selected = pick(s, list);

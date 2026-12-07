@@ -1,4 +1,5 @@
 import { randInt, pick } from "../engine/rng";
+import { induceStrength, SUBVERT_DEVOTION_LIMIT } from "./diplomacy";
 import { cityTravelMonths } from "./travel";
 import { INSPECT_MONTHLY_LIMIT, ensurePopulationMonth, inspectPopulationGain, recruitMax, recruitPopulation, recruitUnavailableReason } from "./population";
 import {
@@ -207,6 +208,10 @@ export function validate(
       return "目标须为敌方太守";
     if (c.kind === "induce" && ruler(s, t.forceId)?.rulerId !== t.id)
       return "目标须为敌方君主";
+    if (c.kind === "subvert" && t.devotion > SUBVERT_DEVOTION_LIMIT)
+      return `太守忠诚须不高于${SUBVERT_DEVOTION_LIMIT}，可先离间`;
+    if (c.kind === "induce" && !induceStrength(s, force, t.forceId).eligible)
+      return "劝降须城数达到对方3倍、兵力达到2倍";
   }
   if (c.kind === "reward") {
     const g = data.goods.find((g) => g.id === c.goodsId);
@@ -594,7 +599,9 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
         !t ||
         t.status !== "active" ||
         t.forceId === c.forceId ||
-        t.cityId === null
+        t.cityId === null ||
+        ruler(s, t.forceId)?.rulerId === t.id ||
+        (c.kind === "subvert" && (t.devotion > SUBVERT_DEVOTION_LIMIT || s.cities[t.cityId]?.forceId !== t.forceId))
       )
         break;
       const odds =
@@ -650,9 +657,10 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
     case "induce":
       if (
         t &&
-        t.forceId !== s.playerForceId &&
-        s.cities.filter((city) => city.forceId === o.forceId).length >=
-          2 * s.cities.filter((c) => c.forceId === t.forceId).length &&
+        t.status === "active" &&
+        ruler(s, t.forceId)?.rulerId === t.id &&
+        o.forceId === c.forceId &&
+        induceStrength(s, c.forceId, t.forceId).eligible &&
         gate(s, o, t) &&
         randInt(s, 0, 99) <=
           [10, 1, 20, 5, 15][ruler(s, t.forceId)?.character ?? 0]

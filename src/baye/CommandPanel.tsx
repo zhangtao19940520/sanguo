@@ -1,3 +1,4 @@
+import { induceStrength, SUBVERT_DEVOTION_LIMIT } from "./diplomacy";
 import { cityTravelMonths } from "./travel";
 import { MoveCityMap } from "./MoveCityMap";
 import { SatrapBadge, satrapFirst } from "./CitySatrap";
@@ -401,12 +402,12 @@ export function CommandPanel({
               <b>{kind === "transport" ? "输送目标" : kind === "move" ? "移动目标" : kind === "recon" ? "侦察邻城" : "出征目标"}</b>
               <span>{cityTargets.length} 座可选 · 单选</span>
             </div>
-            {kind === "move" && <div className="baye-move-view-toggle" role="group" aria-label="移动目标视角">
+            {(kind === "move" || kind === "battle") && <div className="baye-move-view-toggle" role="group" aria-label={`${kind === "battle" ? "出征" : "移动"}目标视角`}>
               <button type="button" aria-pressed={cityView === 'list'} onClick={() => setCityView('list')}>列表视角</button>
               <button type="button" aria-pressed={cityView === 'map'} onClick={() => setCityView('map')}>地图视角</button>
             </div>}
-            {kind === "move" && cityView === 'map' ? (
-              <MoveCityMap state={state} origin={city} targets={cityTargets} selected={target} onSelect={setTarget} />
+            {(kind === "move" || kind === "battle") && cityView === 'map' ? (
+              <MoveCityMap mode={kind === "battle" ? "battle" : "move"} state={state} origin={city} targets={cityTargets} selected={target} onSelect={setTarget} />
             ) : (
             <div className="baye-recon-grid" role="radiogroup" aria-label={cityTargetLabel}>
               {cityTargets.map((c) => {
@@ -463,8 +464,7 @@ export function CommandPanel({
                 const force = ruler(state, person.forceId);
                 const targetCity = state.cities.find(c => c.id === person.cityId);
                 const isSatrap = targetCity?.satrapId === person.id;
-                const enemyCities = state.cities.filter(c => c.forceId === person.forceId).length;
-                const ownCities = state.cities.filter(c => c.forceId === state.playerForceId).length;
+                const strength = induceStrength(state, state.playerForceId, person.forceId);
                 return (
                   <label key={person.id} className={`baye-diplomacy-card${target === person.id ? " selected" : ""}`}>
                     <span className="baye-diplomacy-identity">
@@ -482,8 +482,9 @@ export function CommandPanel({
                       <span>智力 <b>{person.iq}</b></span>
                       <span>武力 <b>{person.war}</b></span>
                     </span>
-                    {kind === "induce" && <span className={`baye-diplomacy-condition${ownCities >= enemyCities * 2 ? " is-met" : ""}`}>
-                      己方 {ownCities} 城 · 对方 {enemyCities} 城 · {ownCities >= enemyCities * 2 ? "已满足城数条件" : `需至少 ${enemyCities * 2} 城`}
+                    {kind === "subvert" && <span className="baye-diplomacy-condition">太守忠诚须不高于 {SUBVERT_DEVOTION_LIMIT}</span>}
+                    {kind === "induce" && <span className={`baye-diplomacy-condition${strength.eligible ? " is-met" : ""}`}>
+                      己方 {strength.ownCities} 城 · 对方 {strength.enemyCities} 城 · {strength.eligible ? "已满足实力条件" : "需城数达到对方3倍，兵力达到2倍"}
                     </span>}
                   </label>
                 );
