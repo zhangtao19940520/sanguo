@@ -5,6 +5,8 @@ import { here, newGame, ruler } from './data';
 import { startBattle } from './battle';
 import { postBattle } from './turn';
 import { execute } from './strategy';
+import { induceChance } from './diplomacy';
+import { randInt } from '../engine/rng';
 import { OrderReportBar } from './OrderReportBar';
 import { queueOrderReports, settledOwnershipReports, skipOrdinaryReports } from './reportQueue';
 import type { OrderReport } from './types';
@@ -54,6 +56,9 @@ describe('失城急报', () => {
     Object.assign(actor, { cityId: source.id, iq: 100, arms: 30000 });
     Object.assign(target, { cityId: nanpi.id, iq: 60 });
     old.character = 3;
+    // 选取确实通过新5%上限的固定随机种子，继续验证成功后的急报。
+    s.rngState = Array.from({ length: 1000 }, (_, i) => i + 1).find(seed =>
+      randInt({ rngState: seed }, 0, 9999) < induceChance(s, actor, target) * 100)!;
     const order = { kind: 'induce' as const, cityId: source.id, officerId: actor.id,
       targetId: target.id, forceId: cao.id, slot: 0 };
     const control = structuredClone(s);

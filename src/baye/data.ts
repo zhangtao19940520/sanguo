@@ -45,6 +45,7 @@ export const stateNames = [
   '击溃',
 ];
 export const cityStates = ['正常', '饥荒', '旱灾', '水灾', '暴动'];
+export const CITY_RESOURCE_LIMIT = 100000;
 export const sat = (n: number, max = 65535) =>
   Math.max(0, Math.min(max, Math.floor(n)));
 export const here = (s: Game, c: City, idle = false) =>

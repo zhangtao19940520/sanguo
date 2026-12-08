@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { CloseButton } from '../ui/CloseButton';
 export function Dialog({
   title,
   headerExtra,
@@ -89,9 +90,7 @@ export function Dialog({
           </div>
           {headerExtra && <div className="baye-dialog-header-extra">{headerExtra}</div>}
           {onClose && (
-            <button aria-label="关闭" onClick={onClose}>
-              ✕
-            </button>
+            <CloseButton onClick={onClose} />
           )}
         </div>
         <div className="modal-body">{children}</div>

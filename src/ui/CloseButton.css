@@ -1,0 +1,48 @@
+/* 双类选择器使旧标题栏的通用 button 规则不会压缩点击区域。 */
+.game-close-button.game-close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 2px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: #c5ad79;
+  line-height: 1;
+  cursor: pointer;
+  transform: none;
+  transition: color .16s ease, background-color .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.game-close-button svg { display: block; width: 36px; height: 36px; pointer-events: none; }
+.game-close-plate {
+  fill: #1b2d29;
+  stroke: #8e7951;
+  stroke-width: 1;
+  transition: fill .16s ease, stroke .16s ease;
+}
+.game-close-rim { fill: none; stroke: currentColor; stroke-width: .75; opacity: .65; }
+.game-close-mark { fill: currentColor; }
+.game-close-button.game-close-button:hover {
+  color: #f0d59b;
+  background: #d2b7790a;
+  transform: none;
+  box-shadow: none;
+}
+.game-close-button:hover .game-close-plate { fill: #30443a; stroke: #d3b679; }
+.game-close-button.game-close-button:active { color: #e4c489; transform: none; }
+.game-close-button:active .game-close-plate { fill: #14231f; stroke: #ac8f58; }
+.game-close-button:active svg { transform: translateY(1px); }
+.game-close-button.game-close-button:focus-visible { outline: 2px solid #f0d59b; outline-offset: 2px; }
+@media (pointer: coarse) {
+  .game-close-button.game-close-button { width: 44px; height: 44px; min-width: 44px; flex-basis: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-close-button.game-close-button, .game-close-plate { transition: none; }
+}

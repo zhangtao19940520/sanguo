@@ -1,5 +1,5 @@
 import { randInt, pick } from "../engine/rng";
-import { induceStrength, SUBVERT_DEVOTION_LIMIT } from "./diplomacy";
+import { induceStrength, induceChance, recordInduceAttempt, SUBVERT_DEVOTION_LIMIT } from "./diplomacy";
 import { cityTravelMonths } from "./travel";
 import { INSPECT_MONTHLY_LIMIT, ensurePopulationMonth, inspectPopulationGain, recruitMax, recruitPopulation, recruitUnavailableReason } from "./population";
 import {
@@ -8,7 +8,7 @@ import {
   searchRefuseLines,
   surrenderJoinLine,
 } from "./officerLines";
-import { data, T, here, freeOfficersHere, ruler, sat, addLog, capacity, colors } from "./data";
+import { CITY_RESOURCE_LIMIT, data, T, here, freeOfficersHere, ruler, sat, addLog, capacity, colors } from "./data";
 import type { City, Game, Command, Order, Officer, OrderKind, OrderReport } from "./types";
 export const orderIds: Record<OrderKind, number> = {
   assart: 1,
@@ -210,8 +210,12 @@ export function validate(
       return "目标须为敌方君主";
     if (c.kind === "subvert" && t.devotion > SUBVERT_DEVOTION_LIMIT)
       return `太守忠诚须不高于${SUBVERT_DEVOTION_LIMIT}，可先离间`;
-    if (c.kind === "induce" && !induceStrength(s, force, t.forceId).eligible)
-      return "劝降须城数达到对方3倍、兵力达到2倍";
+    if (c.kind === "induce") {
+      const reason = induceStrength(s, force, t.forceId).reason;
+      if (reason) return reason;
+      if (s.orders.some(order => order.kind === "induce" && order.forceId === force))
+        return "本势力本月已安排劝降，每月限一次";
+    }
   }
   if (c.kind === "reward") {
     const g = data.goods.find((g) => g.id === c.goodsId);
@@ -338,9 +342,9 @@ export function make(s: Game, c: Command, forceId: number, ai = false, logComman
     case "trade":
       if (c.sell) {
         city.food -= c.amount!;
-        city.money = sat(city.money + c.amount! * 2, 30000);
+        city.money = sat(city.money + c.amount! * 2, CITY_RESOURCE_LIMIT);
       } else {
-        city.food = sat(city.food + c.amount!);
+        city.food = sat(city.food + c.amount!, CITY_RESOURCE_LIMIT);
         city.money -= c.amount! * 5;
       }
       break;
@@ -482,8 +486,8 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
       city.devotion = Math.floor(city.devotion / 2);
       city.farming = Math.floor(city.farming / 2);
       city.commerce = Math.floor(city.commerce / 2);
-      city.food = sat(city.food + 5 * (o.war + o.iq));
-      city.money = sat(city.money + 2 * (o.war + o.iq));
+      city.food = sat(city.food + 5 * (o.war + o.iq), CITY_RESOURCE_LIMIT);
+      city.money = sat(city.money + 2 * (o.war + o.iq), CITY_RESOURCE_LIMIT);
       break;
 
     case "search": {
@@ -495,11 +499,11 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
         discovery = r < 757 ? randInt(s, 0, 74) * 2 + (r < 507 ? 0 : 1) : 0;
       if (r >= 757 && r < 1257)
         city.money = sat(
-          city.money + 10 + randInt(s, 0, Math.max(1, o.iq * 2) - 1)
+          city.money + 10 + randInt(s, 0, Math.max(1, o.iq * 2) - 1), CITY_RESOURCE_LIMIT
         );
       else if (r >= 1257 && r < 1757)
         city.food = sat(
-          city.food + 10 + randInt(s, 0, Math.max(1, o.iq * 2) - 1)
+          city.food + 10 + randInt(s, 0, Math.max(1, o.iq * 2) - 1), CITY_RESOURCE_LIMIT
         );
       else if (r < 757 && discovery < o.iq) {
         if (discovery % 2 === 0) {
@@ -580,8 +584,8 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
     case "transport":
       o.cityId = city.id;
       if (dest?.forceId === c.forceId && randInt(s, 0, 99) > 20) {
-        dest.food = sat(dest.food + c.food!);
-        dest.money = sat(dest.money + c.money!);
+        dest.food = sat(dest.food + c.food!, CITY_RESOURCE_LIMIT);
+        dest.money = sat(dest.money + c.money!, CITY_RESOURCE_LIMIT);
         dest.reserve = sat(dest.reserve + c.arms!);
         const text = `${city.name}至${dest.name}输送成功。`;
         addLog(s, text);
@@ -654,17 +658,23 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
       push(text, "good");
       break;
     }
-    case "induce":
-      if (
-        t &&
-        t.status === "active" &&
-        ruler(s, t.forceId)?.rulerId === t.id &&
-        o.forceId === c.forceId &&
-        induceStrength(s, c.forceId, t.forceId).eligible &&
-        gate(s, o, t) &&
-        randInt(s, 0, 99) <=
-          [10, 1, 20, 5, 15][ruler(s, t.forceId)?.character ?? 0]
-      ) {
+    case "induce": {
+      if (!t || t.status !== "active" || t.forceId === null || ruler(s, t.forceId)?.rulerId !== t.id) {
+        report(`${o.name}的劝降取消：目标已不再是敌方在任君主。`, "bad");
+        break;
+      }
+      const reason = induceStrength(s, c.forceId, t.forceId).reason;
+      if (reason) {
+        report(`${o.name}的劝降取消：${reason}。`, "bad");
+        break;
+      }
+      const success = randInt(s, 0, 9999) < induceChance(s, o, t) * 100;
+      recordInduceAttempt(s, c.forceId, t.forceId, !success);
+      if (!success) {
+        report(`${o.name}对${t.name}劝降未成功，对该势力冷却3个月。`, "bad");
+        break;
+      }
+      if (t) {
         const old = t.forceId;
         const oldName = ruler(s, old)?.name ?? t.name + "军";
         for (const p of s.officers)
@@ -688,6 +698,7 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
         push(text, "good");
       }
       break;
+    }
   }
   if (s.logs.length === before.logs) {
     if (c.kind === "search") {

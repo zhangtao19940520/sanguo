@@ -1521,7 +1521,7 @@ button.primary:hover:not(:disabled) { background: linear-gradient(135deg, #efdaa
 .city-menu-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; padding-bottom: 8px; border-bottom: 1px solid #77634475; }
 .city-menu-heading b { font-family: var(--font-serif); font-size: 17px; letter-spacing: .08em; }
 .city-menu-heading small { display: block; color: #b8b49d; font-size: 12px; margin-top: 2px; }
-.city-menu-heading-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.city-menu-heading-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .city-menu-heading button { font-size: 12px; height: 24px; padding: 0 6px; background: transparent; border-color: #5b5e49; color: #cac8b0; }
 .city-menu-heading button:hover:not(:disabled) { border-color: #e4c580; color: #f4e2b5; transform: none; }
 .city-menu-back { width: 100%; height: 26px; margin-bottom: 6px; padding: 0 8px; font-size: 13px; text-align: left; background: transparent; border-color: #5b5e49; color: #cac8b0; }

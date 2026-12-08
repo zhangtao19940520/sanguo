@@ -97,9 +97,9 @@ export function CommandResult({
         <p className="muted">右键 / Esc 关闭回报。已经执行的效果不会撤销。</p>
         <div className="baye-actions">
           <button onClick={onReturn}>返回城池</button>
-          {!["kill", "banish", "recruit"].includes(r.kind) && (
+          {!["kill", "banish"].includes(r.kind) && (
             <button className="primary" data-autofocus onClick={onContinue}>
-              继续{labels[r.kind]}
+              {r.kind === "recruit" ? "分配兵力" : `继续${labels[r.kind]}`}
             </button>
           )}
         </div>

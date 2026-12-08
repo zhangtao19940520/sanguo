@@ -210,7 +210,7 @@ describe('战略指令与月度结算', () => {
       officer.arms
     );
   });
-  it('日期先递增，满人口时税商/2、粮农/4，30000粮停止收粮', () => {
+  it('日期先递增，满人口时税商/2、粮农/4，100000粮停止收粮', () => {
     const { s, city } = setup();
     s.month = 5;
     city.farming = 4000;
@@ -222,11 +222,11 @@ describe('战略指令与月度结算', () => {
     settleMonth(s);
     expect(s.month).toBe(6);
     expect(city.food).toBe(11000);
-    expect(city.money).toBe(21500);
+    expect(city.money).toBe(21500 - here(s, city).length * 5);
     s.month = 9;
-    city.food = 30000;
+    city.food = 100000;
     settleMonth(s);
-    expect(city.food).toBe(30000);
+    expect(city.food).toBe(100000);
   });
   it('粮不足即饥荒，无需先为0，灾害会造成实际损失', () => {
     const { s, city } = setup();
@@ -348,10 +348,10 @@ describe('原版战斗', () => {
   it('战后粮合并饱和、民忠按整数10%损耗', () => {
     const { s, b, dest } = battle();
     dest.devotion = 72;
-    b.food = [40000, 40000];
+    b.food = [80000, 80000];
     b.result = { winner: 0, reason: 'test' };
     postBattle(s, b);
-    expect(dest.food).toBe(65535);
+    expect(dest.food).toBe(100000);
     expect(dest.devotion).toBe(65);
     expect(dest.forceId).toBe(b.attackerForceId);
   });
@@ -453,7 +453,7 @@ describe('长期与恢复边界', () => {
     expect(officer.age).toBe(age + 100);
     expect(officer.status).toBe('active');
     expect(
-      s.cities.every((c) => c.food >= 0 && c.food <= 65535 && c.reserve >= 0)
+      s.cities.every((c) => c.food >= 0 && c.food <= 100000 && c.reserve >= 0)
     ).toBe(true);
   });
   it('攻占空城不进入战棋且不产生战损，并弹出占领战报', () => {

@@ -1,3 +1,4 @@
+import { CITY_RESOURCE_LIMIT } from './data';
 import { policies, refreshCorps } from './corps';
 import type { Game } from './types';
 import { INSPECT_MONTHLY_LIMIT, ensurePopulationMonth } from './population';
@@ -91,6 +92,18 @@ export function validGame(v: unknown): v is Game {
     !s.forces.some((f) => f && f.id === s.playerForceId)
   )
     return false;
+  if (s.induceAttempts !== undefined) {
+    if (!Array.isArray(s.induceAttempts)) return false;
+    const pairs = new Set<string>();
+    for (const attempt of s.induceAttempts) {
+      if (!attempt || !forceIds.has(attempt.forceId) || !forceIds.has(attempt.targetForceId) ||
+          attempt.forceId === attempt.targetForceId || !integer(attempt.month, 0, s.year * 12 + s.month) ||
+          typeof attempt.failed !== 'boolean') return false;
+      const pair = `${attempt.forceId}:${attempt.targetForceId}`;
+      if (pairs.has(pair)) return false;
+      pairs.add(pair);
+    }
+  }
   if (s.corps !== undefined) {
     if (!Array.isArray(s.corps)) return false;
     const groupIds = new Set<number>(), members = new Set<number>();
@@ -131,8 +144,8 @@ export function validGame(v: unknown): v is Game {
           integer(c.populationMonth.inspectGains, 0, INSPECT_MONTHLY_LIMIT) &&
           integer(c.populationMonth.arrivals, 0, INSPECT_MONTHLY_LIMIT * 500)
         )) &&
-        integer(c.food, 0, 65535) &&
-        integer(c.money, 0, 65535) &&
+        integer(c.food, 0, CITY_RESOURCE_LIMIT) &&
+        integer(c.money, 0, CITY_RESOURCE_LIMIT) &&
         integer(c.reserve, 0, 65535) &&
         integer(c.mapId, 0, 6) &&
         integer(c.state, 0, 4) &&

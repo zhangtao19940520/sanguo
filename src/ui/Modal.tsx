@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { CloseButton } from './CloseButton';
 
 interface Props {
   kicker: string;
@@ -28,7 +29,7 @@ export function Modal({ kicker, title, onClose, children, className = '' }: Prop
             <span className="modal-kicker">{kicker}</span>
             <h3>{title}</h3>
           </div>
-          <button className="chipbtn" onClick={onClose} aria-label="关闭">✕</button>
+          <CloseButton onClick={onClose} />
         </div>
         <div className="modal-body">{children}</div>
       </div>

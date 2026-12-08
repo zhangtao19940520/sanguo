@@ -2,6 +2,7 @@ import type { City, PopulationMonth } from './types';
 
 export const INSPECT_MONTHLY_LIMIT = 10;
 export const INSPECT_DEVOTION_LIMIT = 10;
+export const RECRUIT_LIMIT = 2500;
 
 export const newPopulationMonth = (population: number): PopulationMonth => ({
   start: population, recruited: 0, inspectGains: 0, arrivals: 0,
@@ -40,7 +41,7 @@ export function recruitMax(city: City): number {
   return Math.max(0, Math.min(
     recruitRemaining(city),
     city.population - Math.ceil(city.populationLimit / 10),
-    city.devotion * 25, city.money * 5, 65535 - city.reserve, 2500,
+    city.devotion * 25, city.money * 5, 65535 - city.reserve, RECRUIT_LIMIT,
   ));
 }
 export function recruitUnavailableReason(city: City): string | null {

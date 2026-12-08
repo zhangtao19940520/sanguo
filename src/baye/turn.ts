@@ -1,5 +1,5 @@
 import { randInt, pick } from '../engine/rng';
-import { addLog, here, ruler, sat, T, capacity, colors } from './data';
+import { CITY_RESOURCE_LIMIT, addLog, here, ruler, sat, T, capacity, colors } from './data';
 import { make, execute, DIPLOMACY_MIN_IQ } from './strategy';
 import { induceStrength, SUBVERT_DEVOTION_LIMIT } from './diplomacy';
 import { cityTravelMonths } from './travel';
@@ -8,6 +8,7 @@ import { autoBattle, startBattle } from './battle';
 import { ensurePopulationMonth, newPopulationMonth, naturalGrowth, populationIncomeFactor, disasterPopulationLoss, recruitMax, recruitPopulation } from './population';
 import type { Game, Officer, Battle, OrderReport, IncomeEntry, DisasterEntry } from './types';
 import { updateSatraps } from './satrap';
+import { cityMonthlyUpkeep } from './upkeep';
 export { updateSatraps } from './satrap';
 export function strategyAI(s: Game, includePlayer = false) {
   // 每势力每月最多一次携城策反或举国劝降，避免按城、按将叠加概率。
@@ -95,6 +96,7 @@ export function strategyAI(s: Game, includePlayer = false) {
         ];
         const territorial = kind === 'subvert' || kind === 'induce';
         if (territorial && territorialDiplomacy.has(force)) continue;
+        if (kind === 'induce' && s.orders.some(order => order.kind === 'induce' && order.forceId === force)) continue;
         const targets = s.officers.filter(
           (o) =>
             o.status === 'active' &&
@@ -242,13 +244,13 @@ export function settleMonth(s: Game, income?: IncomeEntry[], disasters?: Disaste
     const incomeFactor = populationIncomeFactor(c);
     let tax = 0,
       grain = 0;
-    if ([6, 10].includes(s.month) && c.food < 30000) {
-      grain = Math.floor(c.farming / 4 * incomeFactor);
-      c.food = sat(c.food + grain);
+    if ([6, 10].includes(s.month) && c.food < CITY_RESOURCE_LIMIT) {
+      grain = Math.min(CITY_RESOURCE_LIMIT - c.food, Math.floor(c.farming / 4 * incomeFactor));
+      c.food = sat(c.food + grain, CITY_RESOURCE_LIMIT);
     }
-    if (s.month % 3 === 0 && c.money < 30000) {
-      tax = Math.floor(c.commerce / 2 * incomeFactor);
-      c.money = sat(c.money + tax);
+    if (s.month % 3 === 0 && c.money < CITY_RESOURCE_LIMIT) {
+      tax = Math.min(CITY_RESOURCE_LIMIT - c.money, Math.floor(c.commerce / 2 * incomeFactor));
+      c.money = sat(c.money + tax, CITY_RESOURCE_LIMIT);
     }
     if (c.forceId === null) {
       c.populationMonth = newPopulationMonth(c.population);
@@ -262,15 +264,15 @@ export function settleMonth(s: Game, income?: IncomeEntry[], disasters?: Disaste
       const reduction = randInt(s, 1, 4);
       if (c.avoid > reduction) c.avoid -= reduction;
     }
-    c.money = sat(c.money, 30000);
+    c.money = sat(c.money, CITY_RESOURCE_LIMIT);
     const list = here(s, c);
     for (const o of list) {
       if (c.state === 2 || c.state === 3) o.arms -= Math.floor(o.arms / 4);
       if (c.state === 4) o.arms = Math.floor(o.arms / 2);
     }
-    const need = Math.floor(
-      (c.reserve + list.reduce((v, o) => v + o.arms, 0)) / 50,
-    );
+    const upkeep = cityMonthlyUpkeep(s, c);
+    c.money = Math.max(0, c.money - upkeep.money);
+    const need = upkeep.food;
     if (c.food >= need) c.food -= need;
     else {
       c.food = 0;
@@ -513,7 +515,7 @@ export function postBattle(s: Game, b: Battle, reports?: OrderReport[]) {
   city.commerce -= Math.floor(city.commerce / 20);
   city.money -= Math.floor(city.money / 20);
   city.devotion -= Math.floor(city.devotion / 10);
-  city.food = sat(b.food[0] + b.food[1]);
+  city.food = sat(b.food[0] + b.food[1], CITY_RESOURCE_LIMIT);
   addLog(
     s,
     `${city.name}之战：${ruler(s, winForce)?.name ?? '守方'}获胜（${
@@ -588,6 +590,10 @@ export function inherit(s: Game, id: number, old = s.playerForceId) {
     if (p.oldForceId === old) p.oldForceId = forceId;
   }
   for (const c of s.orders) if (c.forceId === old) c.forceId = forceId;
+  for (const attempt of s.induceAttempts ?? []) {
+    if (attempt.forceId === old) attempt.forceId = forceId;
+    if (attempt.targetForceId === old) attempt.targetForceId = forceId;
+  }
   if (s.playerForceId === old) s.playerForceId = forceId;
   o.devotion = 100;
   updateSatraps(s);

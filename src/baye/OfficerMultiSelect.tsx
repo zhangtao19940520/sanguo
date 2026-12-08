@@ -150,17 +150,20 @@ export function OfficerMultiSelect({
                       onClick={(e) => toggle(o.id, e.shiftKey)}
                     />
                   </td>
-                  <td>
-                    <label
-                      className="baye-name"
-                      htmlFor={`officer-choice-${o.id}`}
-                    >
+                  <td
+                    className="baye-officer-choice-cell"
+                    title={disabled ?? `选择${o.name}`}
+                    onClick={(e) => {
+                      if (!disabled) toggle(o.id, e.shiftKey);
+                    }}
+                  >
+                    <div className="baye-name">
                       <OfficerAvatar name={o.name} size={34} />
                       <span>
                         {o.name} {o.id === satrapId && <SatrapBadge />}
                         <small>{armsNames[o.armsType]}</small>
                       </span>
-                    </label>
+                    </div>
                   </td>
                   {showArms && <td>{o.arms.toLocaleString()}</td>}
                   <td>{o.iq}</td>

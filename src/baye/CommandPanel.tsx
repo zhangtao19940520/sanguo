@@ -217,7 +217,7 @@ export function CommandPanel({
     alienate: "成功只降低目标4点忠诚；保留原版扣敌将体力行为。",
     canvass: "招揽敌方非君主武将；修复智力门负数回绕。",
     subvert: "使敌方太守携所在一城自立，不能直接并入己方。",
-    induce: "己方城数至少为对方两倍；成功后对方举国归附。",
+    induce: "仅可劝降剩余1至2城、君主所在城与己方接壤的势力。己方城数须达到对方3倍，总兵力（含预备役）达到2倍。智力与目标性格影响成功率，最高5%；每势力每月限一次，失败后对同一势力冷却3个月。成功后对方举国归附。",
     plunder: "月末执行：民忠、农业、商业全部减半；粮+5×(武+智)，金+2×(武+智)。",
     reward: "道具移交并加属性，非君主忠诚+8。兵符有属性门槛。",
     confiscate: "卸下装备、扣回属性，道具归本城；非君主忠诚−20。",
@@ -484,7 +484,7 @@ export function CommandPanel({
                     </span>
                     {kind === "subvert" && <span className="baye-diplomacy-condition">太守忠诚须不高于 {SUBVERT_DEVOTION_LIMIT}</span>}
                     {kind === "induce" && <span className={`baye-diplomacy-condition${strength.eligible ? " is-met" : ""}`}>
-                      己方 {strength.ownCities} 城 · 对方 {strength.enemyCities} 城 · {strength.eligible ? "已满足实力条件" : "需城数达到对方3倍，兵力达到2倍"}
+                      己方 {strength.ownCities} 城 / {strength.ownTroops.toLocaleString()} 兵 · 对方 {strength.enemyCities} 城 / {strength.enemyTroops.toLocaleString()} 兵（含预备役） · {strength.reason ?? "已满足劝降条件，成功率最高5%"}
                     </span>}
                   </label>
                 );

@@ -120,6 +120,8 @@ export interface Log {
 }
 export interface Game {
   version: 2;
+  /** 每对势力最近一次劝降；缺省以兼容旧档。month 为 year * 12 + month。 */
+  induceAttempts?: { forceId: number; targetForceId: number; month: number; failed: boolean }[];
   corps?: Corps[];
   period: string;
   year: number;

@@ -1,3 +1,4 @@
+import { CloseButton } from './CloseButton';
 import { useEffect, useRef, useState } from 'react';
 import type { DevelopStat, GameState, ID } from '../engine';
 import { CITY_MAX_TROOPS, RECRUIT_COST } from '../engine';
@@ -170,7 +171,7 @@ export function CityMenu({ state, cityId, onClose, onDetail, onPick, onCaptives,
         </div>
         <div className="city-menu-heading-actions">
           <button onClick={onDetail}>详情</button>
-          <button aria-label="关闭菜单" onClick={onClose}>✕</button>
+          <CloseButton label="关闭菜单" onClick={onClose} />
         </div>
       </div>
       {category && <button className="city-menu-back" onClick={back}>← 返回</button>}

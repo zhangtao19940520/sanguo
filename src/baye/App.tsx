@@ -1,6 +1,8 @@
 import { CityName } from "./CityName";
+import { cityMonthlyUpkeep } from "./upkeep";
 import { CityNavigation } from "./CityNavigation";
 import { GameTitle } from "../ui/GameTitle";
+import { CloseButton } from "../ui/CloseButton";
 import { CityHoldings } from "./CityHoldings";
 import { ForceOverview } from "./ForceOverview";
 import { CitySatrap, SatrapBadge, satrapFirst } from "./CitySatrap";
@@ -18,7 +20,7 @@ import {
 } from "./data";
 import { applyCommand, domesticLimitReason, labels } from "./strategy";
 import { applyCommands } from "./commandBatch";
-import { INSPECT_MONTHLY_LIMIT, populationIncomeFactor, populationMonth, recruitQuota, recruitRemaining, recruitMax, recruitUnavailableReason } from "./population";
+import { INSPECT_MONTHLY_LIMIT, RECRUIT_LIMIT, populationIncomeFactor, populationMonth, recruitQuota, recruitMax, recruitUnavailableReason } from "./population";
 import { endMonth, finishBattle, chooseSuccessor, aiNoteRulers } from "./turn";
 import { autoBattle, startBattle } from "./battle";
 import { load, loadResume, save } from "./save";
@@ -135,6 +137,7 @@ export function CityInfo({
     captives = s.officers.filter(
       (o) => o.status === "captive" && o.cityId === cityId
     );
+  const upkeep = cityMonthlyUpkeep(s, c);
   const sortedPeople = [...people];
   if (officerSort) {
     const column = officerColumns[officerSort.column];
@@ -166,7 +169,7 @@ export function CityInfo({
               ["防灾", c.avoid],
               ["城市规模", tierNames[cityTier(c.population)]],
               ["人口收入系数", `${(populationIncomeFactor(c) * 100).toFixed(1)}%`],
-              ["征兵剩余 / 总额", populationMonth(c).recruited > 0 ? `本月已征 ${populationMonth(c).recruited.toLocaleString()} 人，下月恢复` : `${recruitRemaining(c).toLocaleString()} / ${recruitQuota(c).toLocaleString()}`],
+              ["征兵剩余 / 总额", `${recruitMax(c).toLocaleString()} / ${Math.min(recruitQuota(c), RECRUIT_LIMIT).toLocaleString()}`],
               ["出巡迁入剩余", `${INSPECT_MONTHLY_LIMIT - populationMonth(c).inspectGains} / ${INSPECT_MONTHLY_LIMIT} 次`],
               ["金钱", c.money],
               ["粮食", c.food],
@@ -175,10 +178,20 @@ export function CityInfo({
             ].map(([k, v]) => (
               <span key={k} className={k === "征兵剩余 / 总额" ? "baye-recruit-stat" : undefined}>
                 <IconLabel label={String(k)} state={c.state} />
-                {k === "征兵剩余 / 总额" && !populationMonth(c).recruited ? (
+                {k === "征兵剩余 / 总额" ? (
                   <b className="baye-recruit-stat-value">
                     <span>{v}</span>
-                    <small className="baye-recruit-once-tag" title="每城每月只能征兵一次">限一次</small>
+                    <small className={`baye-recruit-once-tag${populationMonth(c).recruited > 0 ? " is-used" : ""}`}
+                      title={populationMonth(c).recruited > 0 ? `本月已征 ${populationMonth(c).recruited.toLocaleString()} 人，下月恢复` : `每城每月只能征兵一次，单次最多${RECRUIT_LIMIT}人；可征人数同时受人口、民忠、金钱和预备役容量限制`}>
+                      {populationMonth(c).recruited > 0 ? `已征 ${populationMonth(c).recruited.toLocaleString()}` : "限一次"}
+                    </small>
+                  </b>
+                ) : k === "金钱" || k === "粮食" ? (
+                  <b className="baye-resource-balance">
+                    <span>{v}</span>
+                    <small title={k === "金钱" ? "每名在任武将每月工资5钱" : "驻军兵力与预备役合计，每50兵每月消耗1粮（向下取整）"}>
+                      −{(k === "金钱" ? upkeep.money : upkeep.food).toLocaleString()} / 月
+                    </small>
                   </b>
                 ) : <b>{v}</b>}
               </span>
@@ -1065,14 +1078,13 @@ export default function BayeApp({
               <>
                 <div className="baye-panel-title">
                   <b><CityName city={c} /></b>
-                  <button
+                  <CloseButton
+                    label="关闭城池面板"
                     onClick={() => {
                       setSelected(null);
                       setGroup(null);
                     }}
-                  >
-                    ✕
-                  </button>
+                  />
                 </div>
                 <div className="baye-city-summary">
                   <div className="baye-city-summary-info">
@@ -1113,7 +1125,7 @@ export default function BayeApp({
                     <div><dt>驻军兵力</dt><dd>{cityArms.toLocaleString()}</dd></div>
                     <div><dt>预备役</dt><dd>{c.reserve.toLocaleString()}</dd></div>
                     <div><dt>每月耗粮</dt><dd>{Math.floor((cityArms + c.reserve) / 50).toLocaleString()}</dd></div>
-                    <div title={recruitUnavailableReason(c) ?? '每城每月一次，单次最多2000人'}><dt>本月可征</dt><dd>{populationMonth(c).recruited > 0 ? '已征兵' : recruitMax(c).toLocaleString()}</dd></div>
+                    <div title={recruitUnavailableReason(c) ?? `每城每月一次，单次最多${RECRUIT_LIMIT}人`}><dt>本月可征</dt><dd>{populationMonth(c).recruited > 0 ? '已征兵' : recruitMax(c).toLocaleString()}</dd></div>
                   </dl>
                   {recruitUnavailableReason(c) && <p className="baye-sidebar-recruit-note">{recruitUnavailableReason(c)}</p>}
                 </div>
@@ -1207,7 +1219,7 @@ export default function BayeApp({
           }}
           onContinue={() =>
             setPanel(
-              panel.receipt.kind === "allocate"
+              (panel.receipt.kind === "allocate" || panel.receipt.kind === "recruit")
                 ? { kind: "allocate", cityId: panel.receipt.cityId }
                 : {
                     kind: "command",

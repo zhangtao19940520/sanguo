@@ -282,7 +282,7 @@ describe('军团委任', () => {
     officers.forEach(o => o.thew = 0);
     const money = city.money;
     const next = endMonth(s);
-    expect(next.cities[city.id].money).toBe(money - officers.length * (cost('treat').money + cost('assart').money));
+    expect(next.cities[city.id].money).toBe(money - officers.length * (cost('treat').money + cost('assart').money) - here(next, next.cities[city.id]).length * 5);
     const report = next.logs.find(log => log.details)!;
     expect(report.details!.filter(line => line.includes(' · 宴请1次：'))).toHaveLength(officers.length);
     expect(report.details!.filter(line => line.includes(' · 开垦：'))).toHaveLength(officers.length);

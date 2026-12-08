@@ -809,7 +809,10 @@
   gap: 22px;
   margin: 16px 0;
 }
-.baye-recruit-stat-value { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.baye-recruit-stat-value { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; white-space: nowrap; }
+.baye-resource-balance { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.baye-resource-balance small { color: var(--ink-dim); font: 400 12px/1.4 var(--font-sans); white-space: nowrap; }
+.baye-recruit-once-tag.is-used { color: #b9c4aa; border-color: #94aa7945; background: #94aa7912; }
 .baye-recruit-once-tag { flex-shrink: 0; padding: 2px 5px; border: 1px solid #bba06b55; border-radius: 3px; background: #bba06b12; color: #cbb887; font: 500 11px/1.4 var(--font-sans); white-space: nowrap; }
 .baye-table-wrap {
   overflow: auto;
@@ -1300,6 +1303,8 @@
 .baye-selection-table tr.unavailable {
   opacity: 0.45;
 }
+.baye-selection-table .baye-officer-choice-cell { cursor: pointer; }
+.baye-selection-table .unavailable .baye-officer-choice-cell { cursor: not-allowed; }
 .baye-selection-table .baye-name small {
   display: block;
   font-size: 12px;

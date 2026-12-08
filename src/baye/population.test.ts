@@ -259,7 +259,7 @@ describe('人口收入与灾害结算', () => {
     city.commerce = 3000;
     settleMonth(state);
     expect(city.food).toBe(10850);
-    expect(city.money).toBe(21275);
+    expect(city.money).toBe(21275 - here(state, city).length * 5);
     expect(city.population).toBe(100780);
     expect(city.populationMonth).toEqual(newPopulationMonth(100780));
   });
