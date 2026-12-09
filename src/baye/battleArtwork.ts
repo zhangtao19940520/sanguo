@@ -60,7 +60,7 @@ let artwork: Promise<BattleArtwork> | undefined;
 export function loadBattleArtwork() {
   return artwork ??= Promise.all([
     loadImage(groundUrl), loadImage(sceneryUrl), loadImage(forestUrl),
-    loadImage(`${import.meta.env.BASE_URL}battle/unit-icons-realistic-v1.png`),
+    loadImage(`${import.meta.env.BASE_URL}battle/unit-icons-realistic-v3.png`),
   ]).then(([ground, scenery, forest, units]) => {
     const tile = ground.width / 3;
     const cellWidth = scenery.width / 3, cellHeight = scenery.height / 2;
@@ -90,10 +90,10 @@ export function loadBattleArtwork() {
   });
 }
 
-// One approved figure for each land class, and one shared soldier-in-boat
-// figure for every class on water. Enemy direction is handled during drawing.
+// Each class has its own land and embarked figure. Enemy direction is handled during drawing.
 export function unitAtlasCell(type: number, _enemy: boolean, embarked = false) {
-  return unitIconCells.cells[embarked ? 6 : Number.isInteger(type) && type >= 0 && type < 6 ? type : 1];
+  const unitType = Number.isInteger(type) && type >= 0 && type < 6 ? type : 1;
+  return unitIconCells.cells[unitType + (embarked ? 6 : 0)];
 }
 
 const unitSprites = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>>();
