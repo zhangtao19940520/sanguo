@@ -31,6 +31,23 @@ describe('战略 AI 出征与战报', () => {
     expect(here(s, from, true)).toHaveLength(1);
   });
 
+  it('AI 可以主动选择相邻空城并进驻', () => {
+    const { s, from } = attackFixture();
+    const target = s.cities[from.neighbors[0]];
+    for (const id of from.neighbors) s.cities[id].forceId = from.forceId;
+    target.forceId = null;
+    strategyAI(s);
+    const order = s.orders.find((o) => o.kind === 'battle');
+    expect(order?.targetId).toBe(target.id);
+    s.phase = 'execution';
+    const reports: OrderReport[] = [];
+    const result = resume(s, reports);
+    expect(result.cities[target.id].forceId).toBe(from.forceId);
+    expect(order!.officerIds!.every(id => result.officers.find(o => o.id === id)!.cityId === target.id)).toBe(true);
+    expect(reports.some(r => r.text.includes(`进驻空城${target.name}`))).toBe(true);
+    expect(result.battle).toBeNull();
+  });
+
   it('AI 互战真实占城，弹出进攻与胜负战报；收集战报不改状态或 RNG', () => {
     const { s } = attackFixture();
     // 襄平守军无兵力，保证 AI 攻方获胜以验证归属与进驻。

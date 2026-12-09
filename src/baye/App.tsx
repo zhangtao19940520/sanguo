@@ -328,8 +328,7 @@ export default function BayeApp({
     setIncome(null);
     setDisasters(null);
   };
-  /* 月末回报队列：纯 UI 状态，不入存档。月报不再自动弹出，
-     需要时由侧栏「查看全部消息 L」手动打开。 */
+  /* 回报弹窗使用独立队列，消息正文也会记录在游戏日志中。 */
   const finishReports = () => {
     setReportTotal(0);
   };
@@ -351,12 +350,19 @@ export default function BayeApp({
   };
   const issue = (c: Command) => {
     if (!state) return;
-    const result = applyCommand(state, c);
+    const list: OrderReport[] = [];
+    const result = applyCommand(state, c, list);
     if (result.error) {
       setToast(result.error);
       return;
     }
     commit(result.state);
+    if (list.length) {
+      setToast("");
+      setPanel(null);
+      queueReports(list, result.state);
+      return;
+    }
     if (c.kind === "recon")
       setPanel({ kind: "city", cityId: c.targetId!, full: true });
     else {
@@ -1329,7 +1335,7 @@ export default function BayeApp({
       )}
       {state?.phase === "succession" && !reports.length && (
         <Dialog title="另立新君">
-          <p>旧君被俘或战死，请选择继任者。</p>
+          <p>旧君已无法执掌势力，请选择继任者。</p>
           <div className="baye-chips">
             {state.succession.map((id) => (
               <button
@@ -1340,8 +1346,10 @@ export default function BayeApp({
                     dis: DisasterEntry[] = [];
                   const s = chooseSuccessor(state, id, list, inc, dis);
                   commitTurn(s);
-                  setIncome(inc.length ? inc : null);
-                  setDisasters(dis.length ? dis : null);
+                  if (!state.successionAfterMonth) {
+                    setIncome(inc.length ? inc : null);
+                    setDisasters(dis.length ? dis : null);
+                  }
                   queueReports(list, s);
                 }}
               >

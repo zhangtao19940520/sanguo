@@ -8,7 +8,7 @@ import { resume, settleMonth } from './turn';
 import type { OrderReport } from './types';
 
 describe('城市详情在野人数', () => {
-  it.each([['南皮', 4], ['平原', 2]] as const)('%s显示%d名已登场在野武将', (name, count) => {
+  it.each([['南皮', 4], ['平原', 3]] as const)('%s显示%d名已登场在野武将', (name, count) => {
     const s = newGame('1', 13, 42);
     const city = s.cities.find(c => c.name === name)!;
     expect(freeOfficersHere(s, city.id)).toHaveLength(count);
@@ -45,7 +45,7 @@ describe('月初武将登场回报', () => {
     resume(s, reports);
     expect([s.year, s.month, s.phase]).toEqual([191, 1, 'orders']);
     const debuts = reports.filter(r => r.event === 'officerDebut');
-    expect(debuts.map(r => r.officerName).sort()).toEqual(['刘晔', '杨修', '魏延'].sort());
+    expect(debuts.map(r => r.officerName).sort()).toEqual(['刘晔', '周瑜', '李恢', '杨修', '蒋干', '魏延'].sort());
     for (const report of debuts) {
       const o = s.officers.find(o => o.id === report.officerId)!;
       expect(o.status).toBe('free');
@@ -66,7 +66,7 @@ describe('月初武将登场回报', () => {
     settleMonth(s, [], [], reports);
     settleMonth(control);
     expect(s).toEqual(control);
-    expect(reports.filter(r => r.event === 'officerDebut')).toHaveLength(3);
+    expect(reports.filter(r => r.event === 'officerDebut')).toHaveLength(6);
     expect(reports.filter(r => r.event === 'officerServiceDebut')).toHaveLength(1);
     const later: OrderReport[] = [];
     settleMonth(s, [], [], later);

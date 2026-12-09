@@ -3,6 +3,7 @@ import type { Game, Officer, City } from './types';
 import { newPopulationMonth } from './population';
 import { assignForceColors } from './forceColors';
 import { updateSatraps } from './satrap';
+import { missingOfficers, newOfficers } from './newOfficers';
 export { colors } from './forceColors';
 // Gameplay corrections live outside generated resources so regeneration keeps them.
 const skills = original.skills.map(skill => {
@@ -111,6 +112,8 @@ export function newGame(period: string, forceId: number, seed: number): Game {
       specialty: o.specialty_skill_id,
       acted: false,
     }));
+  officers.push(...newOfficers(p.start_year, seed, data.cities.length));
+  officers.push(...missingOfficers(officers, p.start_year, seed, data.cities.length));
   const cities: City[] = data.cities.map((c) => {
     const d = c.periods[period as keyof typeof c.periods];
     return {
@@ -154,6 +157,7 @@ export function newGame(period: string, forceId: number, seed: number): Game {
   if (!cities.some((c) => c.forceId === forceId)) throw Error('该君主没有城池');
   const s: Game = {
     version: 2,
+    officerLifespan: true,
     period,
     year: p.start_year,
     month: 1,

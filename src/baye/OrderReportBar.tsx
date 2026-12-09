@@ -44,6 +44,18 @@ export function OrderReportBar({
   if (report.event === 'forceEliminated') return (
     <EliminationDialog message={report.text} actionLabel="确认" onAction={onNext} dismissible />
   );
+  if (report.event === 'officerDeath') return (
+    <Dialog title="消息 · 武将去世" key={report.officerId}>
+      <div className="baye-report-who">
+        <OfficerAvatar name={report.officerName} size={48} />
+        <b>{report.officerName}</b>
+      </div>
+      <p>{report.text}</p>
+      <div className="baye-actions">
+        <button type="button" className="primary" data-autofocus onClick={onNext}>确认</button>
+      </div>
+    </Dialog>
+  );
   const debut = report.event === 'officerDebut' || report.event === 'officerServiceDebut';
   const debutTitle = report.event === 'officerServiceDebut' ? '月初 · 在仕武将登场' : '月初 · 在野武将登场';
   return (

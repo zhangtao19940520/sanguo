@@ -23,6 +23,18 @@ import { recruitMax, populationMonth } from './population';
 import type { Game } from './types';
 import { MAP_WIDTH as W, MAP_HEIGHT as H, DEFAULT_MAP_ZOOM, cityPoint, boundCamera, focusCamera, zoomCamera, cameraViewport } from './mapCamera';
 export { cityPoint } from './mapCamera';
+
+interface MapBadge {
+  cityId: number;
+  x: number;
+  y: number;
+  halfWidth: number;
+  halfHeight: number;
+  text: string;
+}
+
+const flagBadge = { x: 10, y: 17 };
+const flagBadgeRadius = (corpsId?: number) => corpsId !== undefined && corpsId >= 10 ? 7 : 5.5;
 export function WorldMap({
   state,
   roads = true,
@@ -57,6 +69,22 @@ export function WorldMap({
       oy: number;
       moved: boolean;
     } | null>(null);
+  const [badgeTip, setBadgeTip] = useState<{ text: string; left: number; top: number } | null>(null);
+  const armyBadges = useRef<MapBadge[]>([]);
+  const hoverTimeout = useRef<number | undefined>(undefined);
+  const cancelHoverDismissal = () => {
+    window.clearTimeout(hoverTimeout.current);
+    hoverTimeout.current = undefined;
+  };
+  const dismissHoverSoon = () => {
+    if (hoverTimeout.current !== undefined) return;
+    hoverTimeout.current = window.setTimeout(() => {
+      hoverTimeout.current = undefined;
+      setHover(null);
+    }, 350);
+  };
+  useEffect(() => () => window.clearTimeout(hoverTimeout.current), []);
+  useEffect(() => setBadgeTip(null), [view, size, state, selected]);
   useEffect(() => {
     if (selected === null) return;
     const target = state.cities[selected];
@@ -138,6 +166,7 @@ export function WorldMap({
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = atlas ? '#d7d8c9' : '#101413';
       ctx.fillRect(0, 0, W, H);
+      armyBadges.current = [];
       // Keep the loading frame dark until the atlas can be drawn with its overlays.
       if (!atlas) return;
       ctx.save();
@@ -237,6 +266,11 @@ export function WorldMap({
             bw = ctx.measureText(arms).width + 10;
           badgeLeft = p.x - bw / 2;
           badgeBottom = bottom;
+          armyBadges.current.push({
+            cityId: city.id, x: p.x, y: p.y + (bottom - 8 - p.y) * detailScale,
+            halfWidth: bw / 2 * detailScale, halfHeight: 8 * detailScale,
+            text: `${city.name}总兵力：${arms}（驻城武将兵力＋预备役）`,
+          });
           ctx.fillStyle = '#142923';
           ctx.beginPath();
           ctx.roundRect(badgeLeft, bottom - 16, bw, 16, 5);
@@ -273,20 +307,36 @@ export function WorldMap({
       y: ((e.clientY - r.top) / r.height) * H,
     };
   };
-  const hit = (e: React.PointerEvent | React.MouseEvent) => {
-    const p = point(e);
-    return (
-      state.cities.find((c) => {
-        const q = cityPoint(c.x, c.y),
-          t = cityTier(c.population);
-        return (
-          Math.abs((p.x - view.x) / view.scale - q.x) < [24, 28, 33][t] * detailScale &&
-          Math.abs((p.y - view.y) / view.scale - q.y) < [29, 33, 39][t] * detailScale
-        );
-      })?.id ?? null
-    );
+  const flagBadges = useMemo(() => state.cities.flatMap((city): MapBadge[] => {
+    if (city.forceId !== state.playerForceId) return [];
+    const corps = corpsForCity(state, city);
+    const idle = here(state, city, true).length;
+    if (!corps && idle === 0) return [];
+    const town = cityPoint(city.x, city.y);
+    const { scale, wallW } = cityDimensions[cityTier(city.population)];
+    const markerScale = scale * detailScale;
+    const radius = flagBadgeRadius(corps?.id) * markerScale;
+    return [{
+      cityId: city.id,
+      x: town.x + (wallW / 2 - 2 + flagBadge.x) * markerScale,
+      y: town.y + (-20 + flagBadge.y) * markerScale,
+      halfWidth: radius,
+      halfHeight: radius,
+      text: corps
+        ? `「${corps.id}」是军团编号，${city.name}已委任给${corpsName(corps.id)}`
+        : `「待」表示${city.name}有 ${idle} 名武将本月尚未行动`,
+    }];
+  }), [state, detailScale]);
+  const badgeAt = (p: { x: number; y: number }) => {
+    const x = (p.x - view.x) / view.scale, y = (p.y - view.y) / view.scale;
+    return flagBadges.find(badge => Math.hypot(x - badge.x, y - badge.y) <= badge.halfWidth)
+      ?? armyBadges.current.find(badge => Math.abs(x - badge.x) <= badge.halfWidth && Math.abs(y - badge.y) <= badge.halfHeight);
   };
-  // 保存地图坐标，菜单对齐实际点击位置，并随地图平移、缩放。
+  const hitCity = (p: { x: number; y: number }) => state.cities.find((city) => {
+    const q = cityPoint(city.x, city.y), tier = cityTier(city.population);
+    return Math.abs((p.x - view.x) / view.scale - q.x) < [24, 28, 33][tier] * detailScale
+      && Math.abs((p.y - view.y) / view.scale - q.y) < [29, 33, 39][tier] * detailScale;
+  })?.id ?? null;
   const [menuAnchor, setMenuAnchor] = useState<{ cityId: number; x: number; y: number } | null>(null);
   /* 锚定换算：默认城右优先（四门浮层），右缘溢出翻转城左；
      side:'left' 城左优先（悬浮卡），左缘溢出翻转城右；
@@ -383,6 +433,8 @@ export function WorldMap({
         aria-label="天下舆图，38城按原版坐标与道路布局"
         onPointerDown={(e) => {
           if (e.button !== 0) return;
+          cancelHoverDismissal();
+          setBadgeTip(null);
           const p = point(e);
           drag.current = { ...p, ox: view.x, oy: view.y, moved: false };
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -399,14 +451,37 @@ export function WorldMap({
                 x: d.ox + p.x - d.x,
                 y: d.oy + p.y - d.y,
               }));
-          } else setHover(hit(e));
+          } else {
+            const p = point(e);
+            const badge = badgeAt(p);
+            if (badge && shell.current) {
+              cancelHoverDismissal();
+              setHover(null);
+              const bounds = shell.current.getBoundingClientRect();
+              const surface = e.currentTarget.getBoundingClientRect();
+              const x = surface.left - bounds.left + (view.x + badge.x * view.scale) * surface.width / W;
+              const y = surface.top - bounds.top + (view.y + badge.y * view.scale) * surface.height / H;
+              const left = Math.max(8, Math.min(x + 12, bounds.width - 232));
+              const top = y + 62 > bounds.height ? Math.max(4, y - 56) : y + 14;
+              setBadgeTip(previous => previous?.text === badge.text && previous.left === left && previous.top === top
+                ? previous : { text: badge.text, left, top });
+              return;
+            }
+            setBadgeTip(null);
+            const id = hitCity(p);
+            if (id === null) dismissHoverSoon();
+            else {
+              cancelHoverDismissal();
+              setHover(id);
+            }
+          }
         }}
         onPointerUp={(e) => {
           if (e.button !== 0) return;
           if (!drag.current?.moved) {
-            const id = hit(e);
+            const p = point(e);
+            const id = badgeAt(p)?.cityId ?? hitCity(p);
             if (id !== null) {
-              const p = point(e);
               setMenuAnchor({ cityId: id, x: (p.x - view.x) / view.scale, y: (p.y - view.y) / view.scale });
               playGameCue();
               onSelect(id);
@@ -420,7 +495,10 @@ export function WorldMap({
         onPointerCancel={() => {
           drag.current = null;
         }}
-        onPointerLeave={() => setHover(null)}
+        onPointerLeave={() => {
+          setBadgeTip(null);
+          dismissHoverSoon();
+        }}
         onWheel={(e) => {
           const rect = e.currentTarget.getBoundingClientRect(),
             p = {
@@ -452,9 +530,8 @@ export function WorldMap({
                 <path d="M1 1.5Q4 .2 7 1.5v5Q4 5.5 1 7Z" fill="#fff1bc" opacity=".22"/>
                 <path d="m4 2 2 1.8L4 6 2.2 4Z" fill="#fff0c0"/>
               </g>
-              {(corps || idleCount > 0) && <g className="baye-city-idle-marker" transform="translate(10 17)">
-                <title>{corps ? `${city.name}：${corpsName(corps.id)}辖城` : `${city.name}：${idleCount}名武将本回合待行动`}</title>
-                <circle r={corps && corps.id >= 10 ? 7 : 5.5} fill={corps ? '#244f4a' : '#a33f30'} stroke="#fff0ce" strokeWidth="1"/>
+              {(corps || idleCount > 0) && <g className="baye-city-idle-marker" transform={`translate(${flagBadge.x} ${flagBadge.y})`}>
+                <circle r={flagBadgeRadius(corps?.id)} fill={corps ? '#244f4a' : '#a33f30'} stroke="#fff0ce" strokeWidth="1"/>
                 <text textAnchor="middle" dy=".35em" fill="#fff4db" fontSize="7" fontWeight="bold" fontFamily="sans-serif">{corps ? corps.id : '待'}</text>
               </g>}
             </g>;
@@ -549,9 +626,13 @@ export function WorldMap({
           {cityMenu}
         </div>
       )}
+      {badgeTip && <div className="baye-map-badge-tip" role="tooltip"
+        style={{ left: badgeTip.left, top: badgeTip.top }}>{badgeTip.text}</div>}
       {city && (
         <div
           ref={hoverRef}
+          onPointerEnter={cancelHoverDismissal}
+          onPointerLeave={dismissHoverSoon}
           className={`baye-hover${size.h < 550 ? ' is-compact' : ''}`}
           role="tooltip"
           aria-label={`${city.name}城池情报`}

@@ -61,6 +61,8 @@ export function validGame(v: unknown): v is Game {
   const s = v as Game;
   if (
     s.version !== 2 ||
+    (s.officerLifespan !== undefined && s.officerLifespan !== true) ||
+    s.successionAfterMonth !== undefined ||
     s.phase !== 'orders' ||
     s.battle ||
     !['1', '2', '3', '4'].includes(s.period) ||

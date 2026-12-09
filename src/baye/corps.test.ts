@@ -237,16 +237,17 @@ describe('军团委任', () => {
     expect(o.thew).toBe(0);
     expect(s.logs.at(-1)!.details!.join('\n')).not.toContain(' · 宴请');
   });
-  it('无可发展项目时不宴请，逐将记录待命原因', () => {
+  it('无可发展项目时自动宴请并派遣搜索', () => {
     const { s, city, officers } = setup();
     city.farming = city.farmingLimit; city.commerce = city.commerceLimit;
     city.avoid = 100; city.devotion = 100; city.populationLimit = city.population;
     officers.forEach(o => o.thew = 0);
-    const money = city.money;
     delegateCorps(s);
-    expect(s.orders).toEqual([]);
-    expect(city.money).toBe(money);
-    for (const o of officers) expect(s.logs.at(-1)!.details!.join('\n')).toContain(o.name + ' · 待命：');
+    expect(s.orders.map(order => order.kind)).toEqual(officers.map(() => 'search'));
+    for (const o of officers) {
+      expect(s.logs.at(-1)!.details!.join('\n')).toContain(o.name + ' · 宴请');
+      expect(s.logs.at(-1)!.details!.join('\n')).toContain(o.name + ' · 搜索');
+    }
   });
   it('命令队列已满时不宴请、不改变体力或金钱', () => {
     const { s, city, officers } = setup();

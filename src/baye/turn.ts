@@ -1,4 +1,4 @@
-import { randInt, pick } from '../engine/rng';
+import { randInt, pick, chance } from '../engine/rng';
 import { CITY_RESOURCE_LIMIT, addLog, here, ruler, sat, T, capacity, colors } from './data';
 import { make, execute, DIPLOMACY_MIN_IQ } from './strategy';
 import { induceStrength, SUBVERT_DEVOTION_LIMIT } from './diplomacy';
@@ -9,6 +9,7 @@ import { ensurePopulationMonth, newPopulationMonth, naturalGrowth, populationInc
 import type { Game, Officer, Battle, OrderReport, IncomeEntry, DisasterEntry } from './types';
 import { updateSatraps } from './satrap';
 import { cityMonthlyUpkeep } from './upkeep';
+import { officerDeath, oldAgeDeathChance } from './officerDeath';
 export { updateSatraps } from './satrap';
 export function strategyAI(s: Game, includePlayer = false) {
   // 每势力每月最多一次携城策反或举国劝降，避免按城、按将叠加概率。
@@ -145,7 +146,7 @@ export function strategyAI(s: Game, includePlayer = false) {
         if (k !== 7 || i > 0) continue;
         const targets = city.neighbors
           .map((id) => s.cities[id])
-          .filter((c) => c.forceId !== null && c.forceId !== force);
+          .filter((c) => c.forceId !== force);
         if (!targets.length || randInt(s, 0, 1)) continue;
         const troops = here(s, city, true)
           .filter((o) => o.arms > 0)
@@ -208,11 +209,21 @@ function reportEliminations(s: Game, before: ReturnType<typeof activeForces>, re
 export function settleMonth(s: Game, income?: IncomeEntry[], disasters?: DisasterEntry[], reports?: OrderReport[]) {
   // ConditionUpdate increments the date before CitiesUpDataDate.
   s.month++;
+  let deaths = false;
+  const before = s.month > 12 && s.officerLifespan ? activeForces(s) : [];
   if (s.month > 12) {
     s.month = 1;
     s.year++;
     for (const o of s.officers) {
+      if (o.status === 'dead') continue;
       o.age++;
+      const deathChance = s.officerLifespan && o.status !== 'hidden' ? oldAgeDeathChance(o.age) : 0;
+      if (deathChance === 1 || (deathChance > 0 && chance(s, deathChance))) {
+        const cityId = o.cityId ?? s.orders.find(order => order.kind === 'move' && order.officerId === o.id)?.cityId;
+        officerDeath(s, o, 'oldAge', cityId === undefined ? undefined : s.cities[cityId], reports);
+        deaths = true;
+        continue;
+      }
       if (o.status === 'hidden' && o.birthYear + 16 === s.year) {
         // infdeal.c PersonUpDatadate -> AddPerson only places the officer;
         // it preserves Belong, so officers with a preset force enter service.
@@ -341,13 +352,21 @@ export function settleMonth(s: Game, income?: IncomeEntry[], disasters?: Disaste
     else if ((c.state === 2 || c.state === 3) && r < c.avoid) c.state = 0;
     else if (c.state === 4 && r < c.devotion) c.state = 0;
   }
-  s.orders = s.orders.filter(order => order.kind === 'move' && (order.remainingMonths ?? 0) > 0);
+  const deadIds = deaths ? new Set(s.officers.filter(o => o.status === 'dead').map(o => o.id)) : undefined;
+  s.orders = s.orders.filter(order => order.kind === 'move' && (order.remainingMonths ?? 0) > 0 && !deadIds?.has(order.officerId));
   s.cursor = 0;
   s.phase = 'orders';
+  if (deaths) {
+    if (resolveSuccession(s)) {
+      s.phase = 'succession';
+      s.successionAfterMonth = true;
+    }
+    reportEliminations(s, before, reports);
+  }
   s.logs = s.logs.slice(-800);
   updateSatraps(s);
   refreshCorps(s);
-  checkGame(s);
+  if (s.phase !== 'succession') checkGame(s);
 }
 /* 原版 ShowTacticNote（tactic.c）/ sango_ui_show_ai_progress（9588）：
    策略结束后、电脑执行前，按城池扫描顺序列出持有城池的非玩家势力君主，
@@ -504,11 +523,7 @@ export function postBattle(s: Game, b: Battle, reports?: OrderReport[]) {
       o.cityId = pick(s, retreat).id;
       addLog(s, `${o.name}溃散回${s.cities[o.cityId].name}。`);
     } else if (r === 0 && !retreat.length) {
-      o.status = 'dead';
-      o.cityId = null;
-      for (const id of o.equip) city.goods.push({ id, found: true });
-      o.equip = [];
-      addLog(s, `${o.name}无城可归，战死。`);
+      officerDeath(s, o, 'battle', city, reports);
     } else capture(s, o, city.id);
   }
   city.farming -= Math.floor(city.farming / 20);
@@ -534,25 +549,7 @@ export function postBattle(s: Game, b: Battle, reports?: OrderReport[]) {
   }
   s.battle = null;
   s.phase = 'execution';
-  for (const f of s.forces) {
-    const o = s.officers.find((o) => o.id === f.rulerId);
-    if (!o || o.status === 'dead' || o.status === 'captive') {
-      const candidates = s.officers.filter(
-        (o) => o.status === 'active' && o.forceId === f.id && o.cityId !== null,
-      );
-      if (!s.cities.some((c) => c.forceId === f.id) || !candidates.length) {
-        for (const c of s.cities) if (c.forceId === f.id) c.forceId = null;
-        for (const o of s.officers)
-          if (o.forceId === f.id) {
-            o.forceId = null;
-            if (o.status === 'active') o.status = 'free';
-          }
-      } else if (f.id === s.playerForceId) {
-        s.succession = candidates.map((o) => o.id);
-        s.phase = 'succession';
-      } else inherit(s, candidates.sort((a, b) => b.iq - a.iq)[0].id, f.id);
-    }
-  }
+  if (resolveSuccession(s)) s.phase = 'succession';
   for (const id of ownedBefore) {
     const lost = s.cities[id];
     if (lost.forceId === s.playerForceId) continue;
@@ -574,6 +571,31 @@ export function postBattle(s: Game, b: Battle, reports?: OrderReport[]) {
   updateSatraps(s);
   refreshCorps(s);
 }
+
+function resolveSuccession(s: Game) {
+  let playerSuccession = false;
+  for (const f of s.forces) {
+    const leader = s.officers.find(o => o.id === f.rulerId);
+    if (leader && leader.status !== 'dead' && leader.status !== 'captive') continue;
+    const cities = s.cities.filter(c => c.forceId === f.id);
+    const candidates = s.officers.filter(o => o.status === 'active' && o.forceId === f.id && o.cityId !== null);
+    if (!cities.length || !candidates.length) {
+      for (const city of cities) city.forceId = null;
+      for (const o of s.officers) {
+        if (o.forceId !== f.id) continue;
+        o.forceId = null;
+        if (o.status === 'active') o.status = 'free';
+      }
+    } else if (f.id === s.playerForceId) {
+      s.succession = candidates.map(o => o.id);
+      playerSuccession = true;
+    } else {
+      inherit(s, candidates.sort((a, b) => b.iq - a.iq)[0].id, f.id);
+    }
+  }
+  return playerSuccession;
+}
+
 export function inherit(s: Game, id: number, old = s.playerForceId) {
   const o = s.officers.find((o) => o.id === id)!;
   const f = ruler(s, old)!;
@@ -604,6 +626,13 @@ export function chooseSuccessor(s: Game, id: number, reports?: OrderReport[], in
   const n = structuredClone(s);
   inherit(n, id);
   n.succession = [];
+  if (n.successionAfterMonth) {
+    delete n.successionAfterMonth;
+    n.phase = 'orders';
+    refreshCorps(n);
+    checkGame(n);
+    return n;
+  }
   n.phase = 'execution';
   return resume(n, reports, income, disasters);
 }

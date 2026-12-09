@@ -10,6 +10,7 @@ import {
 } from "./officerLines";
 import { CITY_RESOURCE_LIMIT, data, T, here, freeOfficersHere, ruler, sat, addLog, capacity, colors } from "./data";
 import type { City, Game, Command, Order, Officer, OrderKind, OrderReport } from "./types";
+import { officerDeath } from "./officerDeath";
 export const orderIds: Record<OrderKind, number> = {
   assart: 1,
   business: 2,
@@ -278,12 +279,13 @@ export function validate(
 }
 export function applyCommand(
   s: Game,
-  c: Command
+  c: Command,
+  reports?: OrderReport[],
 ): { state: Game; error: string | null } {
   const error = validate(s, c);
   if (error) return { state: s, error };
   const n = structuredClone(s);
-  make(n, c, n.playerForceId);
+  make(n, c, n.playerForceId, false, true, reports);
   return { state: n, error: null };
 }
 function enqueue(s: Game, c: Command, forceId: number) {
@@ -295,7 +297,8 @@ function enqueue(s: Game, c: Command, forceId: number) {
   });
   s.officers.find((o) => o.id === c.officerId)!.acted = true;
 }
-export function make(s: Game, c: Command, forceId: number, ai = false, logCommand = true) {
+export function make(s: Game, c: Command, forceId: number, ai = false, logCommand = true, reports?: OrderReport[]) {
+  if ((ai || forceId !== s.playerForceId) && (c.kind === "kill" || c.kind === "banish")) return;
   const city = s.cities[c.cityId],
     o = s.officers.find((o) => o.id === c.officerId)!;
   const co = cost(c.kind);
@@ -382,10 +385,7 @@ export function make(s: Game, c: Command, forceId: number, ai = false, logComman
       break;
     }
     case "kill":
-      for (const id of o.equip) city.goods.push({ id, found: true });
-      o.equip = [];
-      o.status = "dead";
-      o.cityId = null;
+      officerDeath(s, o, 'execution', city, reports);
       break;
     case "banish":
       o.status = "free";

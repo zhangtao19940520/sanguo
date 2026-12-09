@@ -120,6 +120,8 @@ export interface Log {
 }
 export interface Game {
   version: 2;
+  officerLifespan?: true;
+  successionAfterMonth?: true;
   /** 每对势力最近一次劝降；缺省以兼容旧档。month 为 year * 12 + month。 */
   induceAttempts?: { forceId: number; targetForceId: number; month: number; failed: boolean }[];
   corps?: Corps[];
@@ -201,7 +203,7 @@ export interface DisasterEntry {
 }
 /* 月末延迟指令结果回报：execute 的瞬态收集器出参，纯表现层，不入存档、不影响数值与 RNG。 */
 export interface OrderReport {
-  event?: 'forceEliminated' | 'officerDebut' | 'officerServiceDebut' | 'cityLost' | 'cityTransferred';
+  event?: 'forceEliminated' | 'officerDebut' | 'officerServiceDebut' | 'officerDeath' | 'cityLost' | 'cityTransferred';
   ownership?: { from: string; to: string };
   officerId: number;
   officerName: string;

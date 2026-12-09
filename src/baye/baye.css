@@ -172,7 +172,7 @@
   font-size: 13px;
   background: #33473a;
 }
-/* 悬浮情报卡：锚定被悬浮城旁（WorldMap 定位），不拦截指针。 */
+/* 悬浮情报卡锚定城池，允许指针移入查看标签。 */
 .baye-hover {
   position: absolute;
   z-index: 5;
@@ -185,8 +185,22 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  pointer-events: none;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+.baye-map-badge-tip {
+  position: absolute;
+  z-index: 6;
+  width: max-content;
+  max-width: min(224px, calc(100% - 16px));
+  box-sizing: border-box;
+  padding: 6px 9px;
+  border: 1px solid #a39b6a99;
+  border-radius: 5px;
+  background: #13261f;
+  color: #f3e3ba;
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
 }
 .baye-hover-head {
   display: flex;

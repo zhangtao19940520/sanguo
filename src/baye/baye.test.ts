@@ -445,9 +445,10 @@ describe('长期与恢复边界', () => {
     const { s } = setup();
     expect(endMonth(s)).toEqual(endMonth(structuredClone(s)));
   });
-  it('百年结算不会使武将老死或资源溢出', () => {
+  it('旧存档百年结算不会使武将老死或资源溢出', () => {
     const { s, officer } = setup(),
       age = officer.age;
+    delete s.officerLifespan;
     for (let i = 0; i < 1200; i++) settleMonth(s);
     expect(s.year).toBe(290);
     expect(officer.age).toBe(age + 100);

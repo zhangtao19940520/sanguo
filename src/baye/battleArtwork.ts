@@ -101,7 +101,7 @@ const unitSprites = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>
 export function drawAtlasUnit(
   c: CanvasRenderingContext2D, image: HTMLImageElement,
   x: number, y: number, type: number,
-  options: { enemy?: boolean; embarked?: boolean; disrupted?: boolean; floatY?: number; acted?: boolean },
+  options: { enemy?: boolean; embarked?: boolean; disrupted?: boolean; floatY?: number; acted?: boolean; sweep?: { progress: number; alpha: number } },
 ) {
   // Applying Canvas filters to the full high-DPI battlefield for every soldier is
   // expensive. Bake the unchanged tint/shadow into a small sprite once instead.
@@ -134,6 +134,31 @@ export function drawAtlasUnit(
   }
   c.save();
   c.drawImage(sprite, x - 12, y - 10 + (options.floatY ?? 0), 24, 20);
+  if (options.sweep && options.sweep.alpha > 0) {
+    const goldKey = key + ':gold';
+    let gold = sprites.get(goldKey);
+    if (!gold) {
+      gold = document.createElement('canvas');
+      gold.width = sprite.width;
+      gold.height = sprite.height;
+      const glow = gold.getContext('2d')!;
+      glow.drawImage(sprite, 0, 0);
+      glow.globalCompositeOperation = 'source-in';
+      glow.fillStyle = '#ffe9a3';
+      glow.fillRect(0, 0, gold.width, gold.height);
+      sprites.set(goldKey, gold);
+    }
+    const top = y - 10 + (options.floatY ?? 0);
+    const band = top + 17 - options.sweep.progress * 17;
+    c.save();
+    c.beginPath();
+    c.rect(x - 12, band - 1.4, 24, 2.8);
+    c.clip();
+    c.globalAlpha *= options.sweep.alpha * .72;
+    c.globalCompositeOperation = 'screen';
+    c.drawImage(gold, x - 12, top, 24, 20);
+    c.restore();
+  }
   if (options.disrupted) {
     c.filter = 'none';
     c.shadowBlur = 0;

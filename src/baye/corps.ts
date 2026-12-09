@@ -1,6 +1,6 @@
 import { capacity, here, ruler } from './data';
 import { inspectPopulationGain, recruitMax } from './population';
-import { cost, labels, make, validate } from './strategy';
+import { cost, domesticLimitReason, labels, make, validate } from './strategy';
 import type { City, Command, Corps, CorpsPolicy, Game, Officer, OrderKind } from './types';
 
 export const policies: Record<CorpsPolicy, string> = {
@@ -58,6 +58,9 @@ function priorities(city: City, policy: CorpsPolicy): OrderKind[] {
     list.push('assart', 'business');
   else list.push('business', 'assart');
   list.push('govern', 'inspect');
+  // 内政均已无法继续提升时，让闲置武将搜索人才和物资。
+  if ((['assart', 'business', 'govern', 'inspect'] as OrderKind[])
+    .every(kind => domesticLimitReason(city, kind))) list.push('search');
   return [...new Set(list)];
 }
 function snapshot(city: City, officer?: Officer): Record<string, number> {

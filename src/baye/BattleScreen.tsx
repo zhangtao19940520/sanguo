@@ -35,12 +35,8 @@ import {
 import { drawBattlefield, drawSoldier } from "./art";
 import { loadBattleArtwork, drawAtlasUnit, type BattleArtwork } from "./battleArtwork";
 import {
-  loadFx,
-  drawUnitFx,
   drawFloats,
-  drawRing,
   drawExpMessage,
-  type FxAssets,
   type Float,
 } from "./battleFx";
 import { drawUnitLabel, layoutUnitLabels, type UnitLabelAnchor } from './battleUnitLabels';
@@ -56,6 +52,7 @@ import { terrainDescriptions, terrainCombatModifiers, formatTerrainBonus } from 
 import { ATTACK_HIT_PROGRESS, SKILL_HIT_PROGRESS, playbackArms, troopChanges } from './battlePresentation';
 import { drawSkillEffect, skillFeedbackFloats } from './battleSkillFx';
 import { battlePointerCell, battlePointerMoved } from './battlePointer';
+import { DEFEAT_DURATION, LEVEL_UP_DURATION, defeatGroup, defeatPose, drawOutcomeBadge, isBattleOutcome, levelUpPose, shouldPlayBattleEvent } from './battleOutcomeFx';
 import { ATTACK_DURATION, attackDisplacement, drawInkAttack } from './battleAttackFx';
 
 function TerrainDetails({ terrain, selectedType }: { terrain: number; selectedType?: number }) {
@@ -118,16 +115,18 @@ export function BattleScreen({
   const [pending, setPending] = useState<{
     next: Battle;
     events: BattleEvent[];
+    playRegular: boolean;
   } | null>(null);
+  const [outcomeReports, setOutcomeReports] = useState<string[]>([]);
   const [presentedArms, setPresentedArms] = useState<Map<number, number> | null>(null);
   const shownArms = (unit: Unit) => pending ? presentedArms?.get(unit.officerId) ?? unit.arms : unit.arms;
   /* 战场台词条：升级/击溃演出期间定时显示（原版 ShowGReport），纯表现层。 */
   const [line, setLine] = useState<{
     name: string;
     text: string;
+    result: string;
     kind: "levelup" | "defeat";
   } | null>(null);
-  const [fx, setFx] = useState<FxAssets | null>(null);
   const [artwork, setArtwork] = useState<BattleArtwork | null>(null);
   const portraitImages = useRef(new Map<string, HTMLImageElement>());
   const [, refreshPortraits] = useState(0);
@@ -167,10 +166,31 @@ export function BattleScreen({
     gone: new Set<number>(),
     spawned: new Set<string>(),
     committing: false,
+    skipRegular: false,
+    retreat: false,
+    outcomeClock: { index: -1, time: 0, elapsed: 0 },
     lineIdx: -1,
   });
   // Instant settlement still needs damage feedback, independent of the animation queue.
   const instantFloats = useRef<Float[]>([]);
+  const outcomeLines = useRef(new WeakMap<BattleEvent, string>());
+  const outcomeLine = (event: Extract<BattleEvent, { kind: 'defeat' | 'levelup' }>) => {
+    const previous = outcomeLines.current.get(event);
+    if (previous !== undefined) return previous;
+    const text = pickLine(event.kind === 'levelup' ? battleLevelUpLines : battleDefeatLines);
+    outcomeLines.current.set(event, text);
+    return text;
+  };
+  const recordOutcomes = (next: Battle, events: BattleEvent[]) => {
+    const reports = events.flatMap(event => {
+      if (!isBattleOutcome(event)) return [];
+      const unit = next.units.find(unit => unit.officerId === event.unit);
+      if (!unit) return [];
+      const result = event.kind === 'levelup' ? `升级 Lv.${event.from} → Lv.${event.to}` : '战败';
+      return [`${unit.name} · ${result} · ${outcomeLine(event)}`];
+    });
+    if (reports.length) setOutcomeReports(previous => [...previous, ...reports].slice(-8));
+  };
   const showInstantChanges = (next: Battle, events: BattleEvent[]) => {
     const born = performance.now();
     const changes = new Map<string, { id: number; amount: number; heal: boolean }>();
@@ -212,43 +232,42 @@ export function BattleScreen({
       gone: new Set(),
       spawned: new Set<string>(),
       committing: false,
+      skipRegular: false,
+      retreat: false,
+      outcomeClock: { index: -1, time: 0, elapsed: 0 },
       lineIdx: -1,
     };
     setLine(null);
     setPresentedArms(null);
   }, [pending]);
-  useEffect(() => {
-    loadFx()
-      .then(setFx)
-      .catch(() => setFx(null));
-  }, []);
-  const skipPending = () => {
-    if (!pending || playRef.current.committing) return;
-    playRef.current.committing = true;
+  const finishPending = () => {
+    const play = playRef.current;
+    if (!pending || play.committing) return;
+    play.committing = true;
     setLine(null);
-    const next = pending.next;
-    const current = pending.events[playRef.current.idx];
-    const alreadyShown = current?.kind === 'attack'
-      ? playRef.current.spawned.has(`${playRef.current.idx}:hit`)
-      : current?.kind === 'skill' && playRef.current.spawned.has(`${playRef.current.idx}:0`);
-    if (current)
-      showInstantChanges(next, pending.events.slice(playRef.current.idx + (alreadyShown ? 1 : 0)));
-    instantFloats.current.push(...playRef.current.floats);
-    playRef.current.floats = [];
+    instantFloats.current.push(...play.floats);
+    play.floats = [];
     setPending(null);
-    onCommit(next);
+    recordOutcomes(pending.next, pending.events);
+    if (play.retreat && !pending.next.result) {
+      const result = applyBattle(pending.next, { kind: 'retreat' });
+      if (result.error) onError(result.error);
+      else {
+        onCommit(result.battle);
+        return;
+      }
+    }
+    onCommit(pending.next);
   };
-  useEffect(() => {
-    if (pending && (!animations || reducedMotion)) skipPending();
-  }, [pending, animations, reducedMotion]);
+  const skipPending = () => {
+    playRef.current.skipRegular = true;
+  };
   const issue = (c: BattleCommand) => {
     if (dayTransition !== null || artworkLoading) return;
     if (pending) {
-      if (c.kind === "retreat") {
-        const r = applyBattle(pending.next, c);
-        setPending(null);
-        if (r.error) onError(r.error);
-        else onCommit(r.battle);
+      if (c.kind === 'retreat') {
+        playRef.current.retreat = true;
+        skipPending();
       }
       return;
     }
@@ -257,18 +276,17 @@ export function BattleScreen({
       onError(r.error);
       return;
     }
-    const animate =
-      animations &&
-      !reducedMotion &&
-      r.events.length > 0 &&
-      (c.kind !== "end" || enemyMoves);
-    if (animate) setPending({ next: r.battle, events: r.events });
+    const playRegular = animations && !reducedMotion && (c.kind !== 'end' || enemyMoves);
+    if (r.events.some(event => shouldPlayBattleEvent(event, playRegular)))
+      setPending({ next: r.battle, events: r.events, playRegular });
     else {
       showInstantChanges(r.battle, r.events);
       onCommit(r.battle);
     }
   };
   const eventDuration = (ev: BattleEvent) => {
+    const playRegular = !!pending?.playRegular && animations && !reducedMotion && !playRef.current.skipRegular;
+    if (!shouldPlayBattleEvent(ev, playRegular)) return 0;
     const k = fast ? 0.5 : 1;
     switch (ev.kind) {
       case "attack":
@@ -279,10 +297,9 @@ export function BattleScreen({
         /* 原版「获得经验：N」短消息框（约1秒、可跳过），网页取800ms。 */
         return 800 * k;
       case "levelup":
-        /* 含台词阅读时间（原版 ShowGReport 定时显示）。 */
-        return 2800 * k;
+        return LEVEL_UP_DURATION * k;
       case "defeat":
-        return 2600 * k;
+        return DEFEAT_DURATION * k;
       case "move":
         return 320 * k;
     }
@@ -681,8 +698,21 @@ export function BattleScreen({
       let curEv: BattleEvent | null = null;
       let curT = 0;
       if (pending && !play.committing) {
-        let elapsed = Math.max(0, time - play.start);
+        const elapsedFor = (event: BattleEvent | undefined) => {
+          if (!event || !isBattleOutcome(event)) return Math.max(0, time - play.start);
+          // A backgrounded tab or stalled frame must not consume an outcome before it is drawn.
+          const clock = play.outcomeClock;
+          if (clock.index === play.idx) {
+            if (!document.hidden) clock.elapsed += Math.max(0, Math.min(64, time - clock.time));
+          } else {
+            clock.index = play.idx;
+            clock.elapsed = 0;
+          }
+          clock.time = time;
+          return clock.elapsed;
+        };
         let ev: BattleEvent | undefined = pending.events[play.idx];
+        let elapsed = elapsedFor(ev);
         while (ev && elapsed >= eventDuration(ev)) {
           // A stalled/background frame can cross the whole hit window. Preserve
           // the measured outcome feedback even when no impact frame was painted.
@@ -690,13 +720,16 @@ export function BattleScreen({
           if ((ev.kind === 'attack' || ev.kind === 'skill') && !play.spawned.has(feedbackKey))
             showInstantChanges(pending.next, [ev]);
           if (ev.kind === "move") play.moved.set(ev.unit, ev.to);
-          if (ev.kind === "defeat") play.gone.add(ev.unit);
-          play.idx++;
+          if (ev.kind === "defeat") {
+            const group = defeatGroup(pending.events, play.idx);
+            for (const id of group.units) play.gone.add(id);
+            play.idx = group.next;
+          } else play.idx++;
           play.start = time;
-          elapsed = 0;
           ev = pending.events[play.idx];
+          elapsed = elapsedFor(ev);
         }
-        if (!ev) skipPending();
+        if (!ev) finishPending();
         else {
           curEv = ev;
           /* 台词条：事件开始选句一次并缓存（Math.random 纯表现层，
@@ -706,11 +739,8 @@ export function BattleScreen({
               play.lineIdx = play.idx;
               setLine({
                 name: unitOf(ev.unit)?.name ?? "",
-                text: pickLine(
-                  ev.kind === "levelup"
-                    ? battleLevelUpLines
-                    : battleDefeatLines
-                ),
+                text: outcomeLine(ev),
+                result: ev.kind === 'levelup' ? `升级 Lv.${ev.from} → Lv.${ev.to}` : '战败',
                 kind: ev.kind,
               });
             }
@@ -743,17 +773,20 @@ export function BattleScreen({
           } else if (ev.kind === "skill" && curT >= SKILL_HIT_PROGRESS) {
             skillFeedbackFloats(ev, cellOf).forEach((feedback, i) =>
               spawn(`${play.idx}:${i}`, feedback));
-          } else if (ev.kind === "levelup" && curT > 0.15) {
-            spawn(`${play.idx}:level`, {
-              x: cellOf(ev.unit).x,
-              y: cellOf(ev.unit).y - 14,
-              text: `升级 Lv${ev.from}→${ev.to}`,
-              color: "#f4df9e",
-              life: 1500,
-              size: 14,
-            });
+
           }
         }
+      }
+      const defeated = curEv?.kind === 'defeat' && pending
+        ? defeatGroup(pending.events, play.idx).units : null;
+      const defeat = defeated ? defeatPose(curT) : null;
+      const upgrade = curEv?.kind === 'levelup' ? levelUpPose(curT) : null;
+      let impact: Extract<BattleEvent, { kind: 'attack' | 'skill' }> | undefined;
+      if (defeated && pending) {
+        let index = play.idx - 1;
+        while (pending.events[index]?.kind === 'exp') index--;
+        const event = pending.events[index];
+        if (event?.kind === 'attack' || event?.kind === 'skill') impact = event;
       }
       play.floats = play.floats.filter((f) => time - f.born < f.life);
       const visibleArms = pending
@@ -781,8 +814,8 @@ export function BattleScreen({
         if (ux * 24 + 12 < logicalLeft - margin || ux * 24 + 12 > logicalLeft + boardDimensions.width * 768 / mapFrame.side + margin
           || uy * 24 + 12 < logicalTop - margin || uy * 24 + 12 > logicalTop + boardDimensions.height * 768 / mapFrame.side + margin) continue;
         ctx.save();
-        if (curEv?.kind === "defeat" && curEv.unit === t.officerId)
-          ctx.globalAlpha = 1 - curT;
+        const exit = defeated?.has(t.officerId) ? defeat : null;
+        const rise = curEv?.kind === 'levelup' && curEv.unit === t.officerId ? upgrade : null;
         const color = t.side === b.playerSide ? "#b8ae70" : "#c56851";
         const ready =
           animateReady &&
@@ -791,7 +824,7 @@ export function BattleScreen({
           t.arms > 0;
         const phase = time / 800 + t.officerId * 0.7;
         // Keep the hit cell and soldier bar still; only the ready figure gently floats.
-        const bob = ready ? Math.sin(phase) * 0.3 : 0;
+        const bob = ready && !exit && !rise ? Math.sin(phase) * 0.3 : 0;
         let figureX = ux * 24 + 12, figureY = uy * 24 + 13;
         if (curEv?.kind === 'attack' && curEv.actor === t.officerId) {
           const target = cellOf(curEv.target);
@@ -804,9 +837,49 @@ export function BattleScreen({
           const hit = (curT - ATTACK_HIT_PROGRESS) / (1 - ATTACK_HIT_PROGRESS);
           figureX += Math.sin(hit * Math.PI * 6) * (1 - hit) * 1.2;
         }
+        if (exit) {
+          const hitByImpact = impact?.kind === 'attack' ? impact.target === t.officerId
+            : impact?.deltas.some(delta => delta.id === t.officerId && !delta.heal && delta.amount > 0);
+          const origin = hitByImpact && impact ? cellOf(impact.actor) : undefined;
+          const angle = origin && impact?.actor !== t.officerId
+            ? Math.atan2(figureY - 1 - origin.y, figureX - origin.x)
+            : Math.PI / 2;
+          if (!reducedMotion) {
+            figureX += Math.cos(angle) * exit.distance;
+            figureY += Math.sin(angle) * exit.distance + exit.dip;
+          }
+          if (!reducedMotion && exit.dust > 0) {
+            ctx.save();
+            ctx.translate(figureX, Math.min(uy * 24 + 22, figureY + 7));
+            ctx.scale(5 + exit.distance, 1.55);
+            const dust = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+            dust.addColorStop(0, `rgba(212, 194, 163, ${exit.dust * .55})`);
+            dust.addColorStop(1, 'rgba(212, 194, 163, 0)');
+            ctx.fillStyle = dust;
+            ctx.fillRect(-1, -1, 2, 2);
+            ctx.restore();
+          }
+          ctx.globalAlpha = exit.figure;
+          ctx.filter = `saturate(${1 - .8 * exit.dark}) brightness(${1 - .42 * exit.dark})`;
+          ctx.translate(figureX, figureY + 6);
+          ctx.rotate(reducedMotion ? 0 : Math.cos(angle) * exit.tilt);
+          ctx.translate(-figureX, -figureY - 6);
+        }
+        if (rise?.glow) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(244, 220, 145, ${rise.glow})`;
+          ctx.shadowColor = '#f8d775';
+          ctx.shadowBlur = 8;
+          ctx.lineWidth = .65;
+          ctx.beginPath();
+          ctx.ellipse(figureX, figureY + 6, 8 * (reducedMotion ? 1 : rise.ring), 2.6 * (reducedMotion ? 1 : rise.ring), 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
         if (artwork) drawAtlasUnit(ctx, artwork.units, figureX, figureY, t.type, {
           floatY: bob, enemy: t.side !== b.playerSide, embarked: land(b, t) === 7,
           disrupted: [1, 6].includes(t.state), acted: t.acted,
+          sweep: rise && !reducedMotion ? { progress: rise.sweep, alpha: rise.sweepAlpha } : undefined,
         });
         else drawSoldier(
           ctx,
@@ -823,7 +896,7 @@ export function BattleScreen({
         );
         // Overlay the troop type on the figure’s lower-left; reserve no extra space.
         ctx.save();
-        const badgePixel = Math.min(768 / mapFrame.side, .4);
+        const badgePixel = .4;
         ctx.translate(figureX - 7.25, figureY + 7.25 + bob); ctx.scale(badgePixel, badgePixel);
         ctx.fillStyle = t.side === b.playerSide ? '#193027ee' : '#472e27ee';
         ctx.fillRect(0, -12, 12, 12);
@@ -837,7 +910,7 @@ export function BattleScreen({
         }
         ctx.restore();
       }
-      // Floating officer cards stay readable in screen pixels, follow moving
+      // Officer cards scale with the battlefield, follow moving
       // units and share the hit-time troop counts with the rest of the UI.
       const labelPixel = 768 / mapFrame.side;
       const labelViewport = {
@@ -858,13 +931,24 @@ export function BattleScreen({
         const priority = t.officerId === selected ? 3 : hoverCell?.x === t.x && hoverCell?.y === t.y ? 2 : 1;
         labelAnchors.push({ id: t.officerId, x, y, priority });
       }
-      const labels = layoutUnitLabels(labelAnchors, labelPixel);
+      const labels = layoutUnitLabels(labelAnchors);
       for (const label of labels) {
         const t = b.units.find(unit => unit.officerId === label.id)!;
         ctx.save();
-        if (curEv?.kind === 'defeat' && curEv.unit === t.officerId) ctx.globalAlpha = 1 - curT;
-        drawUnitLabel(ctx, label, { name: t.name, arms: visibleArms?.get(t.officerId) ?? t.arms,
+        const exit = defeated?.has(t.officerId) ? defeat : null;
+        if (exit) {
+          ctx.globalAlpha = exit.card;
+          ctx.filter = `saturate(${1 - .83 * exit.dark}) brightness(${1 - .22 * exit.dark})`;
+        }
+        drawUnitLabel(ctx, label, { name: t.name, arms: exit ? 0 : visibleArms?.get(t.officerId) ?? t.arms,
           initialArms: t.initialArms, type: t.type, ally: t.side === b.playerSide, selected: t.officerId === selected }, portraitImages.current.get(t.name));
+        if (upgrade?.glow && curEv?.kind === 'levelup' && curEv.unit === t.officerId) {
+          ctx.strokeStyle = `rgba(248, 222, 145, ${upgrade.glow})`;
+          ctx.lineWidth = .35;
+          ctx.beginPath();
+          ctx.roundRect(label.x, label.y, label.width, label.height, .6);
+          ctx.stroke();
+        }
         ctx.restore();
       }
       const cityIndex = map.flat().indexOf(3);
@@ -934,24 +1018,15 @@ export function BattleScreen({
         if (curEv.kind === "skill") {
           drawSkillEffect(ctx, curEv, curT, cellOf);
         }
-        if (curEv.kind === "levelup") {
-          const c = cellOf(curEv.unit);
-          if (fx)
-            drawUnitFx(
-              ctx,
-              fx,
-              "027",
-              "levelup",
-              Math.min(1, curT / 0.6),
-              c.x,
-              c.y,
-              2
-            );
-          drawRing(ctx, c.x, c.y, curT, "#f4df9e", 16);
+        if (curEv.kind === 'levelup' && upgrade) {
+          const cell = cellOf(curEv.unit);
+          drawOutcomeBadge(ctx, cell.x, cell.y - 15, `升级 Lv.${curEv.from} → Lv.${curEv.to}`, upgrade.badge, true);
         }
-        if (curEv.kind === "defeat") {
-          const c = cellOf(curEv.unit);
-          if (fx) drawUnitFx(ctx, fx, "027", "defeat", curT, c.x, c.y, 2);
+        if (defeated && defeat) {
+          for (const id of defeated) {
+            const cell = cellOf(id);
+            drawOutcomeBadge(ctx, cell.x, cell.y - 15, '战败', defeat.badge, false);
+          }
         }
         if (curEv.kind === "exp") {
           const amount = curEv.amount;
@@ -1261,7 +1336,7 @@ export function BattleScreen({
             >
               <OfficerAvatar key={line.name} name={line.name} size={40} />
               <div className="baye-battle-line-body">
-                <b>{line.name}</b>
+                <b>{line.name} · {line.result}</b>
                 <p>{line.text}</p>
               </div>
             </div>
@@ -1477,8 +1552,10 @@ export function BattleScreen({
           </section>
           <div className="baye-battle-reference">
           <details className="baye-battle-log">
-            <summary>战报 <span>{b.logs.length} 条</span></summary>
-            <div aria-live="polite">{b.logs.slice(-8).reverse().map((text, i) => (
+            <summary>战报 <span>{b.logs.length + outcomeReports.length} 条</span></summary>
+            <div aria-live="polite">{outcomeReports.slice().reverse().map((text, i) => (
+              <p key={`outcome-${i}`}>{text}</p>
+            ))}{b.logs.slice(-8).reverse().map((text, i) => (
               <p key={`${b.logs.length}-${i}`}>{text}</p>
             ))}</div>
           </details>
@@ -1543,7 +1620,7 @@ export function BattleScreen({
             )}
             <span style={{ flexShrink: 0 }}>
               {pending
-                ? "演出播放中 · 点击或 Enter/Esc 跳过"
+                ? "演出播放中 · 点击或 Enter/Esc 跳过普通演出"
                 : mode === "move"
                 ? "左键落点行军 · 右键或 Esc 返回军令"
                 : mode === "attack"
@@ -1677,8 +1754,7 @@ export function BattleScreen({
             弓兵只能攻击曼哈顿距离恰好2的8格，不能攻击相邻格。智力决定防御力，天气影响计谋可用性与伤害。
           </p>
           <p>
-            攻击在地图内展示突进、箭矢与受击效果，命中时显示损兵数字；升级和退场保留提示。演出期间点击战场或
-            Enter/Esc 跳过，设置可关闭演出或加速。演出中刷新将回到行动前局面。
+            攻击在地图内展示突进、箭矢与受击效果，命中时显示损兵数字。点击战场或按 Enter/Esc 可跳过普通演出，战败与升级仍会完整播放。演出中刷新将回到行动前局面。
           </p>
           <p className="muted">
             H/F1 帮助 · S 本将 · Tab 切将 · M/A/T/W 军令 · E 结束回合 · R 撤退
@@ -1713,8 +1789,7 @@ export function BattleScreen({
             />
           </label>
           <p className="muted">
-            战斗动画控制攻击/升级/退场演出与待行动波浪；关闭或系统减弱动态时即时结算，保留损兵与恢复数字。快速缩短演出时长。敌军移动关闭时敌方回合即时结算。演出期间点击战场或
-            Enter/Esc 跳过；演出中刷新将回到行动前局面。
+            战斗动画控制攻击、计谋等普通演出。战败和升级始终播放，系统开启减少动态效果时使用原地淡出和柔光。快速模式将演出时长减半。关闭敌军移动时，敌方回合只播放战败和升级。
           </p>
         </Dialog>
       )}

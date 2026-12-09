@@ -22,6 +22,7 @@ const portraitAliases: Record<string, string> = {
   毋丘俭: '毌丘俭',
   孙浩: '孙皓',
   祝融夫人: '祝融',
+  马云禄: '马云𫘧',
 };
 
 export const portraitFile = (name: string) => portraitAliases[name] ?? name;

@@ -3,8 +3,8 @@ export interface LabelRect { x: number; y: number; width: number; height: number
 export interface UnitLabel extends LabelRect { id: number; anchorX: number; anchorY: number }
 // Keep each card centered along the top inside its troop cell. Neighboring labels must never
 // relocate it to another cell; draw the active troop last when labels overlap.
-export function layoutUnitLabels(anchors: UnitLabelAnchor[], pixel: number): UnitLabel[] {
-  const width = Math.min(84 * pixel, 20), height = width * 14 / 84;
+export function layoutUnitLabels(anchors: UnitLabelAnchor[]): UnitLabel[] {
+  const width = 20, height = width * 14 / 84;
   return [...anchors].sort((a, b) => a.priority - b.priority).map(anchor => ({
     id: anchor.id, x: anchor.x - width / 2, y: anchor.y - 11.2,
     width, height, anchorX: anchor.x, anchorY: anchor.y,
