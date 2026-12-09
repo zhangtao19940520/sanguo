@@ -1317,8 +1317,8 @@
 .baye-selection-table tr.unavailable {
   opacity: 0.45;
 }
-.baye-selection-table .baye-officer-choice-cell { cursor: pointer; }
-.baye-selection-table .unavailable .baye-officer-choice-cell { cursor: not-allowed; }
+.baye-selection-table tbody tr { cursor: pointer; }
+.baye-selection-table tbody tr.unavailable { cursor: not-allowed; }
 .baye-selection-table .baye-name small {
   display: block;
   font-size: 12px;

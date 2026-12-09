@@ -137,6 +137,9 @@ export function OfficerMultiSelect({
                   className={`${ids.includes(o.id) ? 'selected' : ''} ${
                     disabled ? 'unavailable' : ''
                   }`}
+                  onClick={(e) => {
+                    if (!disabled) toggle(o.id, e.shiftKey);
+                  }}
                 >
                   <td>
                     <input
@@ -147,15 +150,15 @@ export function OfficerMultiSelect({
                       checked={ids.includes(o.id)}
                       disabled={!!disabled}
                       onChange={() => {}}
-                      onClick={(e) => toggle(o.id, e.shiftKey)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggle(o.id, e.shiftKey);
+                      }}
                     />
                   </td>
                   <td
                     className="baye-officer-choice-cell"
                     title={disabled ?? `选择${o.name}`}
-                    onClick={(e) => {
-                      if (!disabled) toggle(o.id, e.shiftKey);
-                    }}
                   >
                     <div className="baye-name">
                       <OfficerAvatar name={o.name} size={34} />

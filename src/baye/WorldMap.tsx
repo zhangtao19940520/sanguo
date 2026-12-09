@@ -72,21 +72,33 @@ export function WorldMap({
   const [badgeTip, setBadgeTip] = useState<{ text: string; left: number; top: number } | null>(null);
   const armyBadges = useRef<MapBadge[]>([]);
   const hoverTimeout = useRef<number | undefined>(undefined);
+  const hoverShowTimeout = useRef<number | undefined>(undefined);
+  const pendingHover = useRef<number | null>(null);
+  const cancelHoverShow = () => {
+    window.clearTimeout(hoverShowTimeout.current);
+    hoverShowTimeout.current = undefined;
+    pendingHover.current = null;
+  };
   const cancelHoverDismissal = () => {
     window.clearTimeout(hoverTimeout.current);
     hoverTimeout.current = undefined;
   };
   const dismissHoverSoon = () => {
+    cancelHoverShow();
     if (hoverTimeout.current !== undefined) return;
     hoverTimeout.current = window.setTimeout(() => {
       hoverTimeout.current = undefined;
       setHover(null);
     }, 350);
   };
-  useEffect(() => () => window.clearTimeout(hoverTimeout.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(hoverTimeout.current);
+    window.clearTimeout(hoverShowTimeout.current);
+  }, []);
   useEffect(() => setBadgeTip(null), [view, size, state, selected]);
   useEffect(() => {
     if (selected === null) return;
+    cancelHoverShow();
     const target = state.cities[selected];
     const point = cityPoint(target.x, target.y);
     setView((current) => {
@@ -434,6 +446,7 @@ export function WorldMap({
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           cancelHoverDismissal();
+          cancelHoverShow();
           setBadgeTip(null);
           const p = point(e);
           drag.current = { ...p, ox: view.x, oy: view.y, moved: false };
@@ -456,6 +469,7 @@ export function WorldMap({
             const badge = badgeAt(p);
             if (badge && shell.current) {
               cancelHoverDismissal();
+              cancelHoverShow();
               setHover(null);
               const bounds = shell.current.getBoundingClientRect();
               const surface = e.currentTarget.getBoundingClientRect();
@@ -472,7 +486,16 @@ export function WorldMap({
             if (id === null) dismissHoverSoon();
             else {
               cancelHoverDismissal();
-              setHover(id);
+              if (id !== hover && pendingHover.current !== id) {
+                cancelHoverShow();
+                setHover(null);
+                pendingHover.current = id;
+                hoverShowTimeout.current = window.setTimeout(() => {
+                  hoverShowTimeout.current = undefined;
+                  pendingHover.current = null;
+                  setHover(id);
+                }, 600);
+              }
             }
           }
         }}
@@ -494,12 +517,14 @@ export function WorldMap({
         }}
         onPointerCancel={() => {
           drag.current = null;
+          cancelHoverShow();
         }}
         onPointerLeave={() => {
           setBadgeTip(null);
           dismissHoverSoon();
         }}
         onWheel={(e) => {
+          cancelHoverShow();
           const rect = e.currentTarget.getBoundingClientRect(),
             p = {
               x: ((e.clientX - rect.left) / rect.width) * W,
