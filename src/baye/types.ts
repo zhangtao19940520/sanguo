@@ -118,8 +118,10 @@ export interface Log {
   month: number;
   text: string;
 }
+export type Difficulty = 'easy' | 'normal' | 'hard';
 export interface Game {
   version: 2;
+  difficulty?: Difficulty;
   officerLifespan?: true;
   successionAfterMonth?: true;
   /** 每对势力最近一次劝降；缺省以兼容旧档。month 为 year * 12 + month。 */

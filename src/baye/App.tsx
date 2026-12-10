@@ -48,7 +48,7 @@ import { cityTier, tierNames } from "./art";
 import { PeriodArt } from "./PeriodArt";
 import { validateDefenders } from "./battleSetup";
 import { OfficerAvatar } from "../ui/OfficerAvatar";
-import type { Game, Officer, OrderKind, Command, Battle, OrderReport, IncomeEntry, DisasterEntry } from "./types";
+import type { Game, Officer, OrderKind, Command, Battle, OrderReport, IncomeEntry, DisasterEntry, Difficulty } from "./types";
 import { TaxIcon, GrainIcon, DisasterIcon, disasterNames } from "./ReportIcons";
 import { GameIcon, IconLabel, CityState, commandIcons, groupIcons } from "./GameIcon";
 import { CityProgress } from "./CityProgress";
@@ -315,8 +315,8 @@ export default function BayeApp({
     }
     commit(s, s.phase === "orders" && s.over === "playing");
   };
-  const start = (id: number) => {
-    const s = newGame(period, id, Math.floor(Math.random() * 0x7fffffff));
+  const start = (id: number, difficulty: Difficulty) => {
+    const s = newGame(period, id, Math.floor(Math.random() * 0x7fffffff), difficulty);
     commit(s, true);
     setScreen("game");
     setSelected(null);

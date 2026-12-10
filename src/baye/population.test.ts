@@ -326,10 +326,11 @@ describe('人口收入与灾害结算', () => {
       for (let seed = 1; seed <= 15; seed++) {
         const state = newGame(period, selectable(period)[0].id, seed);
         const troopsBefore = state.cities.reduce((sum, c) => sum + c.reserve, 0) + state.officers.reduce((sum, o) => sum + o.arms, 0);
+        const bonus = state.cities.reduce((sum, c) => sum + (c.forceId === null ? 0 : Math.min(200, 65535 - c.reserve)), 0);
         strategyAI(state, true);
         const troopsAfter = state.cities.reduce((sum, c) => sum + c.reserve, 0) + state.officers.reduce((sum, o) => sum + o.arms, 0);
         const total = state.cities.reduce((sum, c) => sum + c.populationMonth!.recruited, 0);
-        expect(troopsAfter - troopsBefore).toBe(total);
+        expect(troopsAfter - troopsBefore).toBe(total + bonus);
         for (const c of state.cities) {
           expect(c.populationMonth!.recruited).toBeLessThanOrEqual(recruitQuota(c));
           expect(c.population).toBe(c.populationMonth!.start + c.populationMonth!.arrivals - c.populationMonth!.recruited);

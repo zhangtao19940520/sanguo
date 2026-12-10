@@ -22,7 +22,10 @@ export function strategyAI(s: Game, includePlayer = false) {
       continue;
     city.avoid = sat(city.avoid + 1, 100);
     if (city.food < 100) city.food = 500;
-    if (city.money > 10000) city.money = Math.floor(city.money / 2);
+    const bonus = { easy: 100, normal: 200, hard: 300 }[s.difficulty ?? 'normal'];
+    city.food = sat(city.food + bonus, CITY_RESOURCE_LIMIT);
+    city.money = sat(city.money + bonus, CITY_RESOURCE_LIMIT);
+    city.reserve = sat(city.reserve + bonus, 65535);
     const force = city.forceId,
       ch = ruler(s, force)?.character ?? 0,
       r = randInt(s, 0, 99),

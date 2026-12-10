@@ -4,9 +4,11 @@ import { data, selectable } from './data';
 import { assignForceColors } from './forceColors';
 import { cityPoint, MAP_WIDTH, MAP_HEIGHT } from './mapCamera';
 import atlasUrl from './assets/world-atlas-mist-v2.png';
+import type { Difficulty } from './types';
 
-export function RulerSelection({ period, onStart }: { period: string; onStart: (id: number) => void }) {
+export function RulerSelection({ period, onStart }: { period: string; onStart: (id: number, difficulty: Difficulty) => void }) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [difficulty, setDifficulty] = useState<Difficulty>('normal');
   const scenario = data.periods[period as keyof typeof data.periods];
   const rulers = selectable(period);
   // 与 newGame 使用相同的君主顺序和颜色分配，预览和开局后的旗色一致。
@@ -68,10 +70,18 @@ export function RulerSelection({ period, onStart }: { period: string; onStart: (
           <text x="960" y="48" textAnchor="end" fill="#c9d1bf" fontSize="24">北 ↑</text>
         </svg>
         <div className="baye-preview-legend"><span><i className="baye-force-swatch" />所选势力 · 带圈标记</span><span><i />其他势力 / 空城</span></div>
+        <div className="baye-difficulty-choice" role="group" aria-label="游戏难度">
+          <h3>游戏难度</h3>
+          <div>{([{ id: 'easy', label: '简单', rank: 1 }, { id: 'normal', label: '适中', rank: 2 }, { id: 'hard', label: '困难', rank: 3 }] as const).map(option =>
+            <button key={option.id} type="button" aria-pressed={difficulty === option.id} className={difficulty === option.id ? 'is-selected' : ''} onClick={() => setDifficulty(option.id)}>
+              <span className="baye-difficulty-marks" aria-hidden="true">{[1, 2, 3].map(n => <i key={n} className={n <= option.rank ? 'is-filled' : ''} />)}</span>
+              <span>{option.label}</span>
+            </button>)}</div>
+        </div>
         <div className="baye-preview-cities"><h3>初始城池 <span>{active.cities.length}</span></h3><div>{active.cities.map(c => <button key={c.id} type="button" className={hoverCity === c.id ? 'is-highlighted' : ''} onMouseEnter={() => setHoverCity(c.id)} onMouseLeave={() => setHoverCity(null)} onFocus={() => setHoverCity(c.id)} onBlur={() => setHoverCity(null)} onClick={() => setHoverCity(c.id)}>{c.name}{c.id === home?.id && <small>君主所在</small>}</button>)}</div></div>
         <p className="baye-preview-hint">先看山河，再定霸业。选好君主后即可开始。</p>
         </div>
-        <button className="primary baye-preview-start" onClick={() => onStart(active.officer.id)}>以{active.officer.name}开局 <span aria-hidden="true">→</span></button>
+        <button className="primary baye-preview-start" onClick={() => onStart(active.officer.id, difficulty)}>以{active.officer.name}开局 <span aria-hidden="true">→</span></button>
       </aside>
     </div>
   );

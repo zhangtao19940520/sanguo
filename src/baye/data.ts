@@ -1,5 +1,5 @@
 import { original } from '../data/generated/baye';
-import type { Game, Officer, City } from './types';
+import type { Game, Officer, City, Difficulty } from './types';
 import { newPopulationMonth } from './population';
 import { assignForceColors } from './forceColors';
 import { updateSatraps } from './satrap';
@@ -83,7 +83,7 @@ export const ruler = (s: Game, id: number | null) =>
 export function addLog(s: Game, text: string) {
   s.logs.push({ year: s.year, month: s.month, text });
 }
-export function newGame(period: string, forceId: number, seed: number): Game {
+export function newGame(period: string, forceId: number, seed: number, difficulty: Difficulty = 'normal'): Game {
   const p = data.periods[period as keyof typeof data.periods];
   if (!p) throw Error('剧本不存在');
   const officers: Officer[] = p.persons
@@ -157,6 +157,7 @@ export function newGame(period: string, forceId: number, seed: number): Game {
   if (!cities.some((c) => c.forceId === forceId)) throw Error('该君主没有城池');
   const s: Game = {
     version: 2,
+    difficulty,
     officerLifespan: true,
     period,
     year: p.start_year,
