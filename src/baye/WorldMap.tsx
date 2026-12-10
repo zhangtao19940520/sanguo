@@ -494,7 +494,7 @@ export function WorldMap({
                   hoverShowTimeout.current = undefined;
                   pendingHover.current = null;
                   setHover(id);
-                }, 600);
+                }, 400);
               }
             }
           }

@@ -21,6 +21,14 @@ export const searchRefuseLines: readonly string[] = [
 export const pickLine = (lines: readonly string[]): string =>
   lines[Math.floor(Math.random() * lines.length)];
 
+export const playerTurnLines: readonly string[] = [
+  "主公，新的一月已至，请定夺本月方略。",
+  "禀主公，诸事已备，可开始筹谋本月政务。",
+  "主公，天下局势瞬息万变，还请早作谋划。",
+  "新月伊始，文武诸事皆候主公调遣。",
+  "主公，将士们已整装待命，请示下一步方略。",
+];
+
 /* 战场台词：9588 资源库 bank1 39–44（strings.json iface 段）≡ iBaye pstring.c:54-59。
    升级 / 击溃各随机 3 选 1（9588 field.c:510-567 / iBaye Fight.c:1279-1318）。
    原版每将一次 rand%3 供升级与击溃共用；web 按事件独立选句（纯表现层，不入事件数据）。

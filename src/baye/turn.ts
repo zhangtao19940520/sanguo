@@ -11,6 +11,11 @@ import { updateSatraps } from './satrap';
 import { cityMonthlyUpkeep } from './upkeep';
 import { officerDeath, oldAgeDeathChance } from './officerDeath';
 export { updateSatraps } from './satrap';
+const aiDifficulty = {
+  easy: { bonus: 100, foodFloor: 300, officers: 1 },
+  normal: { bonus: 200, foodFloor: 400, officers: 2 },
+  hard: { bonus: 300, foodFloor: 500, officers: 3 },
+} as const;
 export function strategyAI(s: Game, includePlayer = false) {
   // 每势力每月最多一次携城策反或举国劝降，避免按城、按将叠加概率。
   const territorialDiplomacy = new Set<number>();
@@ -21,11 +26,20 @@ export function strategyAI(s: Game, includePlayer = false) {
     )
       continue;
     city.avoid = sat(city.avoid + 1, 100);
-    if (city.food < 100) city.food = 500;
-    const bonus = { easy: 100, normal: 200, hard: 300 }[s.difficulty ?? 'normal'];
+    const { bonus, foodFloor, officers } = aiDifficulty[s.difficulty ?? 'normal'];
+    if (city.food < 100) city.food = foodFloor;
     city.food = sat(city.food + bonus, CITY_RESOURCE_LIMIT);
     city.money = sat(city.money + bonus, CITY_RESOURCE_LIMIT);
     city.reserve = sat(city.reserve + bonus, 65535);
+    // 补兵不占用行动，按带兵比例从低到高使用现有预备役。
+    const understrength = here(s, city).filter(o => o.arms < capacity(o))
+      .sort((a, b) => a.arms * capacity(b) - b.arms * capacity(a) || a.id - b.id);
+    for (const officer of understrength.slice(0, officers)) {
+      const amount = Math.min(city.reserve, capacity(officer) - officer.arms);
+      officer.arms += amount;
+      city.reserve -= amount;
+      if (!city.reserve) break;
+    }
     const force = city.forceId,
       ch = ruler(s, force)?.character ?? 0,
       r = randInt(s, 0, 99),

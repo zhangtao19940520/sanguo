@@ -57,6 +57,7 @@ import { CorpsPanel } from "./CorpsPanel";
 import { RulerSelection } from "./RulerSelection";
 import { automaticDefense, corpsForCity, corpsName, policies, refreshCorps } from "./corps";
 import { recentMilitaryLogs } from "./militaryMessages";
+import { pickLine, playerTurnLines } from "./officerLines";
 import "./baye.css";
 type Panel =
   | { kind: "result"; receipt: CommandReceipt }
@@ -66,9 +67,9 @@ type Panel =
   | { kind: "save"; mode?: SaveMode }
   | { kind: "report" | "about" | "settings" | "forces" | "corps" }
   | null;
-/* 月末电脑策略提示：原版 ShowTacticNote 逐势力显示「XX 策略中……」，
-   9588 每势力等待 sango_input_wait(0x14)≈200ms；系统减弱动态时整段跳过。 */
-const AI_NOTE_MS = 200;
+/* 逐势力显示策略提示；系统减弱动态时整段跳过。 */
+const AI_NOTE_MS = 300;
+const isSaveSuccess = (message: string) => message.startsWith("已保存至手动存档") || message === "已快速存档至档位1";
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const groups: { name: string; note: string; commands: OrderKind[] }[] = [
   {
@@ -296,6 +297,7 @@ export default function BayeApp({
     [aiNote, setAiNote] = useState<string | null>(null),
     [advancing, setAdvancing] = useState(false);
   const [seasonTransition, setSeasonTransition] = useState<{ year: number; month: number } | null>(null);
+  const [playerTurnNote, setPlayerTurnNote] = useState<{ name: string; text: string } | null>(null);
   const finishSeasonTransition = useCallback(() => setSeasonTransition(null), []);
   /* ref 同步防重入：E 键连发/双击在渲染提交前也进不来。 */
   const advancingRef = useRef(false);
@@ -313,6 +315,11 @@ export default function BayeApp({
       seasonIndex(state.month) !== seasonIndex(s.month)) {
       setSeasonTransition({ year: s.year, month: s.month });
     }
+    if (s.phase === "orders" && s.over === "playing") {
+      const officers = s.officers.filter(o => o.forceId === s.playerForceId && o.status === "active");
+      const officer = officers[Math.floor(Math.random() * officers.length)];
+      setPlayerTurnNote(officer ? { name: officer.name, text: pickLine(playerTurnLines) } : null);
+    }
     commit(s, s.phase === "orders" && s.over === "playing");
   };
   const start = (id: number, difficulty: Difficulty) => {
@@ -327,6 +334,7 @@ export default function BayeApp({
     setReportTotal(0);
     setIncome(null);
     setDisasters(null);
+    setPlayerTurnNote(null);
   };
   /* 回报弹窗使用独立队列，消息正文也会记录在游戏日志中。 */
   const finishReports = () => {
@@ -490,7 +498,7 @@ export default function BayeApp({
   };
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(""), 5000);
+    const t = setTimeout(() => setToast(""), isSaveSuccess(toast) ? 2500 : 5000);
     return () => clearTimeout(t);
   }, [toast]);
   useEffect(() => {
@@ -528,6 +536,7 @@ export default function BayeApp({
         confirm ||
         income ||
         disasters ||
+        playerTurnNote ||
         state?.phase === "battle" ||
         state?.phase === "succession"
       )
@@ -1497,13 +1506,26 @@ export default function BayeApp({
         key={`${seasonTransition.year}-${seasonTransition.month}`}
         {...seasonTransition} onComplete={finishSeasonTransition}
       />}
+      {screen === "game" && state?.phase === "orders" && state.over === "playing" && playerTurnNote &&
+        !seasonTransition && !reports.length && !income && !disasters && (
+        <Dialog title="新月 · 策略开始" className="baye-player-turn-dialog" onClose={() => setPlayerTurnNote(null)}>
+          <div className="baye-player-turn-message">
+            <div className="baye-player-turn-officer"><OfficerAvatar name={playerTurnNote.name} size={76} /><b>{playerTurnNote.name}</b></div>
+            <div><span className="baye-player-turn-date">{state.year} 年 · {state.month} 月</span><p>“{playerTurnNote.text}”</p></div>
+          </div>
+          <div className="baye-actions"><button type="button" className="primary" data-autofocus onClick={() => setPlayerTurnNote(null)}>开始部署</button></div>
+        </Dialog>
+      )}
       {toast && !seasonTransition && (
         <div
-          className="toast baye-toast"
+          className={`toast baye-toast ${isSaveSuccess(toast) ? "baye-toast-save-success" : ""}`}
           role="status"
           onClick={() => setToast("")}
         >
-          {toast}
+          {isSaveSuccess(toast) ? <>
+            <span className="baye-toast-save-icon"><GameIcon name="govern" size={27} /></span>
+            <span className="baye-toast-save-copy"><strong>存档成功</strong><span>{toast}</span></span>
+          </> : toast}
         </div>
       )}
     </>

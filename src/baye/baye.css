@@ -1021,6 +1021,40 @@
   padding: 12px 24px;
   border-radius: 4px;
 }
+.toast.baye-toast-save-success {
+  top: 50%;
+  bottom: auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(320px, calc(100vw - 32px));
+  padding: 20px 24px;
+  transform: translate(-50%, -50%);
+  border-color: #bca56f;
+  background: linear-gradient(135deg, #354536, #1d2a22);
+  box-shadow: 0 14px 45px #0b120dcc, inset 0 0 0 3px #d5bd8214;
+  animation: baye-save-success-in 0.24s ease both;
+}
+.baye-toast-save-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  height: 48px;
+  border: 1px solid #c7b17a80;
+  border-radius: 50%;
+  color: #e4cf99;
+  background: #c7b17a18;
+}
+.baye-toast-save-copy { display: grid; gap: 3px; }
+.baye-toast-save-copy strong { color: #f0e3c4; font: 700 20px var(--font-serif); letter-spacing: 2px; }
+.baye-toast-save-copy > span { color: #c8c5aa; font-size: 14px; }
+@keyframes baye-save-success-in {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 10px)); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast.baye-toast-save-success { animation: none; }
+}
 .baye-battle-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
@@ -1799,7 +1833,7 @@
   font-size: 12px;
   margin-top: 4px;
 }
-/* 月末电脑策略提示：原版 ShowTacticNote，地图底部居中小框，
+/* 月末电脑策略提示：地图底部居中，
    逐势力轮换「XX 策略中……」；演出期间整个战略界面禁止指针输入。 */
 .baye-game[data-advancing] {
   pointer-events: none;
@@ -1807,20 +1841,38 @@
 .baye-ai-note {
   position: absolute;
   left: 50%;
-  bottom: 16px;
+  bottom: 28px;
   transform: translateX(-50%);
   z-index: 6;
-  padding: 5px 16px;
+  padding: 12px 26px;
   background: #20281f;
   border: 1px solid var(--gold-deep);
   border-top: 2px solid var(--gold);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
   color: var(--gold-hi);
   font-family: var(--font-serif);
-  font-size: 15px;
+  font-size: clamp(19px, 2vw, 23px);
   letter-spacing: 2px;
   white-space: nowrap;
   pointer-events: none;
+}
+.baye-dialog.baye-player-turn-dialog { width: min(540px, calc(100vw - 32px)); box-sizing: border-box; }
+.baye-player-turn-message {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 18px;
+  border: 1px solid #bba06b45;
+  background: linear-gradient(115deg, #bba06b12, #bba06b03);
+}
+.baye-player-turn-officer { display: grid; justify-items: center; gap: 8px; flex-shrink: 0; color: var(--gold-hi); font-family: var(--font-serif); }
+.baye-player-turn-officer .avatar { border: 1px solid #bba06b88; }
+.baye-player-turn-date { color: var(--ink-dim); font-size: 13px; letter-spacing: 2px; }
+.baye-player-turn-message p { margin: 9px 0 0; color: #eadcbb; font: 18px/1.8 var(--font-serif); }
+.baye-player-turn-dialog .baye-actions { margin-top: 18px; }
+@media (max-width: 480px) {
+  .baye-player-turn-message { gap: 14px; padding: 12px; }
+  .baye-player-turn-message p { font-size: 16px; }
 }
 /* 月末回报弹窗：居中（头像+名字+文字，逐条确认）。
    层级低于 Dialog(100)，高于页面内容；点击空白＝下一条。 */

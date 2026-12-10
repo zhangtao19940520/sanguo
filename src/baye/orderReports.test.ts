@@ -59,6 +59,9 @@ function findOutcome(
 describe("month-end order reports", () => {
   it("collecting reports leaves state, logs and RNG identical", () => {
     const { s, city, people } = fixture();
+    // 隔离电脑主动出征，专门验证玩家指令回报。
+    for (const officer of s.officers)
+      if (officer.forceId !== s.playerForceId) officer.acted = true;
     const kinds: OrderKind[] = ["search", "search", "plunder", "move"];
     kinds.forEach((kind, i) =>
       s.orders.push(

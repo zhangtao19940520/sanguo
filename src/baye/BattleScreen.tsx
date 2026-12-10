@@ -396,8 +396,16 @@ export function BattleScreen({
     setHoverCell(null);
   }, [selected, u?.x, u?.y]);
   const selectedInView = !!u && (u.x + 0.5) / 32 >= mapFrame.x && (u.x + 0.5) / 32 <= mapFrame.x + mapFrame.width && (u.y + 0.5) / 32 >= mapFrame.y && (u.y + 0.5) / 32 <= mapFrame.y + mapFrame.height;
-  const hoverUnit = !pending && !panning && !(menu && selectedInView) && hoverCell
+  const hoverCandidate = !pending && !panning && !(menu && selectedInView) && hoverCell
     ? b.units.find((unit) => unit.x === hoverCell.x && unit.y === hoverCell.y && unit.state !== 8 && unit.arms > 0) : undefined;
+  const [hoveredOfficerId, setHoveredOfficerId] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    setHoveredOfficerId(null);
+    if (!hoverCandidate) return;
+    const timer = window.setTimeout(() => setHoveredOfficerId(hoverCandidate.officerId), 400);
+    return () => window.clearTimeout(timer);
+  }, [hoverCandidate?.officerId]);
+  const hoverUnit = hoverCandidate?.officerId === hoveredOfficerId ? hoverCandidate : undefined;
   const hoverTooltip = useRef<HTMLDivElement>(null);
   const [tooltipPosition, setTooltipPosition] = useState({ left: 8, top: 8 });
   const tooltipWidth = Math.min(260, boardDimensions.width - 16);
