@@ -21,6 +21,32 @@ export const searchRefuseLines: readonly string[] = [
 export const pickLine = (lines: readonly string[]): string =>
   lines[Math.floor(Math.random() * lines.length)];
 
+/* 道具操作的原创台词，仅用于即时回报。 */
+export const rewardLines: readonly string[] = [
+  "多谢主公赏赐！末将定当竭力报效。",
+  "得此宝物，如虎添翼！定不负主公厚望。",
+  "主公如此厚待，末将铭记于心！",
+  "哈哈，有了这件宝物，且看我大显身手！",
+  "谢主公！这份恩情，末将来日必报。",
+];
+export const confiscateLines: readonly string[] = [
+  "这……既是主公之命，末将不敢不从。",
+  "唉，陪我征战许久的宝物，就这样收回了……",
+  "末将究竟做错了什么，竟要收回此物？",
+  "哼！宝物可以拿走，我的本事可拿不走。",
+  "罢了，主公既有安排，末将遵命便是。",
+];
+export const rulerRewardLines: readonly string[] = [
+  "好宝物，正可助我一臂之力。",
+  "得此宝物，何愁大业不成！",
+  "哈哈，此物与我正相称！",
+];
+export const rulerConfiscateLines: readonly string[] = [
+  "此物暂且收起，留待日后再用。",
+  "宝物各有用处，先交回库中吧。",
+  "且将此物收好，日后自有安排。",
+];
+
 export const playerTurnLines: readonly string[] = [
   "主公，新的一月已至，请定夺本月方略。",
   "禀主公，诸事已备，可开始筹谋本月政务。",

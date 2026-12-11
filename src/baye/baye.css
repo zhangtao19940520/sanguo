@@ -1746,6 +1746,18 @@
   font-size: 20px;
   line-height: 1.5;
 }
+.baye-result-quote {
+  margin: 18px 0 0;
+  padding: 12px 16px;
+  border-left: 3px solid #bdaa72;
+  background: #18332899;
+  color: #efdfb3;
+  line-height: 1.7;
+}
+.baye-result-quote b {
+  margin-right: 8px;
+  color: #bdaa72;
+}
 .baye-command-result > p {
   font-size: 14px;
   line-height: 1.8;

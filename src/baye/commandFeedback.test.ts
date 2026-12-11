@@ -8,6 +8,8 @@ import {
   developmentEstimate,
 } from "./commandFeedback";
 import type { Command } from "./types";
+import { confiscateLines, rewardLines, rulerConfiscateLines, rulerRewardLines } from "./officerLines";
+import { ruler } from "./data";
 function fixture() {
   const s = newGame("1", 1, 42),
     city = s.cities.find((c) => c.forceId === 1)!;
@@ -18,6 +20,24 @@ function fixture() {
   return { s, city, people: here(s, city, true) };
 }
 describe("command result feedback", () => {
+  it("gives the recipient an appropriate stable line without changing game state", () => {
+    const { s, city, people } = fixture();
+    const general = people.find((o) => o.id !== ruler(s, o.forceId)?.rulerId)!;
+    const sovereign = people.find((o) => o.id === ruler(s, o.forceId)?.rulerId)!;
+    const snapshot = JSON.stringify(s);
+    for (const [officer, kind, lines] of [
+      [general, "reward", rewardLines],
+      [general, "confiscate", confiscateLines],
+      [sovereign, "reward", rulerRewardLines],
+      [sovereign, "confiscate", rulerConfiscateLines],
+    ] as const) {
+      const effect = commandEffect(s, s, { kind, cityId: city.id, officerId: officer.id });
+      expect(effect.name).toBe(officer.name);
+      expect(lines).toContain(effect.line);
+      expect(lines.length).toBeGreaterThan(1);
+    }
+    expect(JSON.stringify(s)).toBe(snapshot);
+  });
   it("reports actual capped gain rather than the formula gain", () => {
     const { s, city, people } = fixture();
     city.farming = 999;

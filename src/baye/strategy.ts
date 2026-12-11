@@ -494,7 +494,7 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
       /* 搜将权重为 507/2000，即最初 1/8 × 1.3 × 1.3 × 1.2。
          从空手分支挪出；道具仍为 250/2000，钱粮各 500/2000。
          将/物分别抽原 150 门的偶/奇数，
-         保留智力门槛及伯乐规则，也保留奇数智力时原有的取整概率。 */
+         保留智力门槛及武将伯乐规则，也保留奇数智力时原有的取整概率。 */
       const r = randInt(s, 0, 1999),
         discovery = r < 757 ? randInt(s, 0, 74) * 2 + (r < 507 ? 0 : 1) : 0;
       if (r >= 757 && r < 1257)
@@ -535,14 +535,10 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
           if (list.length) {
             const item = pick(s, list),
               g = data.goods.find((g) => g.id === item.id)!;
-            const cond =
-              g.appear_condition[s.period as keyof typeof g.appear_condition];
-            if (!cond.bole_person_id1 || cond.bole_person_id1 === o.id + 1) {
-              item.found = true;
-              const text = `${city.name}发现${g.name}。`;
-              addLog(s, text);
-              push(text, "good");
-            }
+            item.found = true;
+            const text = `${city.name}发现${g.name}。`;
+            addLog(s, text);
+            push(text, "good");
           }
         }
       }

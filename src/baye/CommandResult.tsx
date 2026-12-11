@@ -35,6 +35,11 @@ export function CommandResult({
             </h3>
           </div>
         </div>
+        {r.effects[0].line && (
+          <blockquote className="baye-result-quote">
+            <b>{r.effects[0].name}</b>「{r.effects[0].line}」
+          </blockquote>
+        )}
         <p>{r.note}</p>
         <div
           className="baye-effect-metrics"

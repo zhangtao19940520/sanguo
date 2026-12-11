@@ -1,6 +1,7 @@
 import { INSPECT_DEVOTION_LIMIT } from "./population";
 import type { City, Command, Game, Officer, OrderKind } from "./types";
-import { armsNames, data } from "./data";
+import { armsNames, data, ruler } from "./data";
+import { confiscateLines, pickLine, rewardLines, rulerConfiscateLines, rulerRewardLines } from "./officerLines";
 
 export const deferredKinds: readonly OrderKind[] = [
   "search",
@@ -29,6 +30,7 @@ export interface EffectMetric {
 export interface CommandEffect {
   name: string;
   details: string[];
+  line?: string;
 }
 export interface CommandReceipt {
   kind: OrderKind;
@@ -129,7 +131,13 @@ export function commandEffect(
       `出征 ${(command.officerIds ?? [command.officerId]).length} 将`
     );
   if (b.acted) details.push("本月行动已占用");
-  return { name: a.name, details };
+  const isRuler = a.id === ruler(before, a.forceId)?.rulerId;
+  const lines = command.kind === "reward"
+    ? (isRuler ? rulerRewardLines : rewardLines)
+    : command.kind === "confiscate"
+    ? (isRuler ? rulerConfiscateLines : confiscateLines)
+    : undefined;
+  return { name: a.name, details, ...(lines ? { line: pickLine(lines) } : {}) };
 }
 export function commandReceipt(
   before: Game,

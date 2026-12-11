@@ -684,10 +684,8 @@
             176
           ],
           "tool_queue_offset": 1,
-          "tool_count": 1,
-          "tool_ids1": [
-            10
-          ]
+          "tool_count": 0,
+          "tool_ids1": []
         },
         "3": {
           "belong_king_id1": 8,
@@ -710,10 +708,8 @@
             128
           ],
           "tool_queue_offset": 4,
-          "tool_count": 1,
-          "tool_ids1": [
-            27
-          ]
+          "tool_count": 0,
+          "tool_ids1": []
         },
         "4": {
           "belong_king_id1": 0,
@@ -864,7 +860,7 @@
             53,
             62
           ],
-          "tool_queue_offset": 2,
+          "tool_queue_offset": 1,
           "tool_count": 1,
           "tool_ids1": [
             28
@@ -891,7 +887,7 @@
             63,
             64
           ],
-          "tool_queue_offset": 5,
+          "tool_queue_offset": 4,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -1044,7 +1040,7 @@
             52,
             61
           ],
-          "tool_queue_offset": 3,
+          "tool_queue_offset": 2,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -1065,7 +1061,7 @@
           "person_queue_offset": 20,
           "person_count": 0,
           "person_ids0": [],
-          "tool_queue_offset": 5,
+          "tool_queue_offset": 4,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -1227,7 +1223,7 @@
             55,
             60
           ],
-          "tool_queue_offset": 3,
+          "tool_queue_offset": 2,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -1251,7 +1247,7 @@
             26,
             161
           ],
-          "tool_queue_offset": 5,
+          "tool_queue_offset": 4,
           "tool_count": 1,
           "tool_ids1": [
             32
@@ -1406,7 +1402,7 @@
             139,
             173
           ],
-          "tool_queue_offset": 3,
+          "tool_queue_offset": 2,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -1432,7 +1428,7 @@
             47,
             162
           ],
-          "tool_queue_offset": 6,
+          "tool_queue_offset": 5,
           "tool_count": 1,
           "tool_ids1": [
             31
@@ -1596,7 +1592,7 @@
             108,
             109
           ],
-          "tool_queue_offset": 3,
+          "tool_queue_offset": 2,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -1627,7 +1623,7 @@
             155,
             178
           ],
-          "tool_queue_offset": 7,
+          "tool_queue_offset": 6,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -1653,10 +1649,8 @@
             13
           ],
           "tool_queue_offset": 4,
-          "tool_count": 1,
-          "tool_ids1": [
-            25
-          ]
+          "tool_count": 0,
+          "tool_ids1": []
         }
       }
     },
@@ -1781,11 +1775,9 @@
             17,
             18
           ],
-          "tool_queue_offset": 3,
-          "tool_count": 1,
-          "tool_ids1": [
-            1
-          ]
+          "tool_queue_offset": 2,
+          "tool_count": 0,
+          "tool_ids1": []
         },
         "3": {
           "belong_king_id1": 5,
@@ -1808,7 +1800,7 @@
             30,
             33
           ],
-          "tool_queue_offset": 7,
+          "tool_queue_offset": 6,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -1841,7 +1833,7 @@
             70,
             155
           ],
-          "tool_queue_offset": 5,
+          "tool_queue_offset": 4,
           "tool_count": 1,
           "tool_ids1": [
             1
@@ -1969,7 +1961,7 @@
             142,
             181
           ],
-          "tool_queue_offset": 4,
+          "tool_queue_offset": 2,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -1996,7 +1988,7 @@
             184,
             187
           ],
-          "tool_queue_offset": 7,
+          "tool_queue_offset": 6,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -2024,7 +2016,7 @@
             41,
             53
           ],
-          "tool_queue_offset": 6,
+          "tool_queue_offset": 5,
           "tool_count": 0,
           "tool_ids1": []
         }
@@ -2157,7 +2149,7 @@
             59,
             177
           ],
-          "tool_queue_offset": 4,
+          "tool_queue_offset": 2,
           "tool_count": 2,
           "tool_ids1": [
             16,
@@ -2184,7 +2176,7 @@
             42,
             50
           ],
-          "tool_queue_offset": 7,
+          "tool_queue_offset": 6,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -2209,7 +2201,7 @@
             34,
             57
           ],
-          "tool_queue_offset": 6,
+          "tool_queue_offset": 5,
           "tool_count": 0,
           "tool_ids1": []
         }
@@ -2351,7 +2343,7 @@
             149,
             179
           ],
-          "tool_queue_offset": 6,
+          "tool_queue_offset": 4,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -2378,7 +2370,7 @@
             169,
             181
           ],
-          "tool_queue_offset": 7,
+          "tool_queue_offset": 6,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -2402,7 +2394,7 @@
             42,
             56
           ],
-          "tool_queue_offset": 6,
+          "tool_queue_offset": 5,
           "tool_count": 0,
           "tool_ids1": []
         }
@@ -2530,7 +2522,7 @@
             36,
             166
           ],
-          "tool_queue_offset": 6,
+          "tool_queue_offset": 4,
           "tool_count": 1,
           "tool_ids1": [
             25
@@ -2556,7 +2548,7 @@
             46,
             58
           ],
-          "tool_queue_offset": 7,
+          "tool_queue_offset": 6,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -2583,7 +2575,7 @@
             43,
             60
           ],
-          "tool_queue_offset": 6,
+          "tool_queue_offset": 5,
           "tool_count": 0,
           "tool_ids1": []
         }
@@ -2714,7 +2706,7 @@
             138,
             178
           ],
-          "tool_queue_offset": 7,
+          "tool_queue_offset": 5,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -2741,7 +2733,7 @@
             137,
             138
           ],
-          "tool_queue_offset": 7,
+          "tool_queue_offset": 6,
           "tool_count": 1,
           "tool_ids1": [
             16
@@ -2774,7 +2766,7 @@
             97,
             99
           ],
-          "tool_queue_offset": 6,
+          "tool_queue_offset": 5,
           "tool_count": 0,
           "tool_ids1": []
         }
@@ -2902,10 +2894,11 @@
           "person_ids0": [
             148
           ],
-          "tool_queue_offset": 7,
-          "tool_count": 1,
+          "tool_queue_offset": 5,
+          "tool_count": 2,
           "tool_ids1": [
-            21
+            21,
+            2
           ]
         },
         "3": {
@@ -2929,9 +2922,11 @@
             52,
             182
           ],
-          "tool_queue_offset": 8,
-          "tool_count": 0,
-          "tool_ids1": []
+          "tool_queue_offset": 7,
+          "tool_count": 1,
+          "tool_ids1": [
+            2
+          ]
         },
         "4": {
           "belong_king_id1": 1,
@@ -2958,9 +2953,11 @@
             66,
             164
           ],
-          "tool_queue_offset": 6,
-          "tool_count": 0,
-          "tool_ids1": []
+          "tool_queue_offset": 5,
+          "tool_count": 1,
+          "tool_ids1": [
+            2
+          ]
         }
       }
     },
@@ -3063,9 +3060,9 @@
           "tool_queue_offset": 7,
           "tool_count": 3,
           "tool_ids1": [
-            7,
             8,
-            12
+            12,
+            9
           ]
         },
         "2": {
@@ -3101,7 +3098,7 @@
             146,
             147
           ],
-          "tool_queue_offset": 8,
+          "tool_queue_offset": 7,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -3130,9 +3127,9 @@
           "tool_queue_offset": 8,
           "tool_count": 3,
           "tool_ids1": [
-            5,
-            8,
-            14
+            14,
+            9,
+            7
           ]
         },
         "4": {
@@ -3157,9 +3154,10 @@
             71
           ],
           "tool_queue_offset": 6,
-          "tool_count": 1,
+          "tool_count": 2,
           "tool_ids1": [
-            7
+            7,
+            8
           ]
         }
       }
@@ -3258,9 +3256,8 @@
             153
           ],
           "tool_queue_offset": 10,
-          "tool_count": 2,
+          "tool_count": 1,
           "tool_ids1": [
-            11,
             15
           ]
         },
@@ -3288,7 +3285,7 @@
             163,
             175
           ],
-          "tool_queue_offset": 8,
+          "tool_queue_offset": 7,
           "tool_count": 2,
           "tool_ids1": [
             12,
@@ -3335,7 +3332,7 @@
           "person_queue_offset": 79,
           "person_count": 0,
           "person_ids0": [],
-          "tool_queue_offset": 7,
+          "tool_queue_offset": 8,
           "tool_count": 1,
           "tool_ids1": [
             13
@@ -3435,9 +3432,11 @@
             72,
             181
           ],
-          "tool_queue_offset": 12,
-          "tool_count": 0,
-          "tool_ids1": []
+          "tool_queue_offset": 11,
+          "tool_count": 1,
+          "tool_ids1": [
+            22
+          ]
         },
         "2": {
           "belong_king_id1": 3,
@@ -3460,12 +3459,13 @@
             39,
             183
           ],
-          "tool_queue_offset": 10,
-          "tool_count": 3,
+          "tool_queue_offset": 9,
+          "tool_count": 4,
           "tool_ids1": [
             17,
             27,
-            31
+            31,
+            22
           ]
         },
         "3": {
@@ -3489,8 +3489,10 @@
             185
           ],
           "tool_queue_offset": 12,
-          "tool_count": 0,
-          "tool_ids1": []
+          "tool_count": 1,
+          "tool_ids1": [
+            22
+          ]
         },
         "4": {
           "belong_king_id1": 0,
@@ -3511,9 +3513,11 @@
           "person_ids0": [
             152
           ],
-          "tool_queue_offset": 8,
-          "tool_count": 0,
-          "tool_ids1": []
+          "tool_queue_offset": 9,
+          "tool_count": 1,
+          "tool_ids1": [
+            22
+          ]
         }
       }
     },
@@ -3662,7 +3666,7 @@
             146,
             147
           ],
-          "tool_queue_offset": 12,
+          "tool_queue_offset": 13,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -3687,7 +3691,7 @@
             86,
             167
           ],
-          "tool_queue_offset": 8,
+          "tool_queue_offset": 10,
           "tool_count": 1,
           "tool_ids1": [
             0
@@ -3841,7 +3845,7 @@
             59,
             67
           ],
-          "tool_queue_offset": 12,
+          "tool_queue_offset": 13,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -3869,7 +3873,7 @@
             52,
             171
           ],
-          "tool_queue_offset": 9,
+          "tool_queue_offset": 11,
           "tool_count": 0,
           "tool_ids1": []
         }
@@ -4029,11 +4033,9 @@
             56,
             65
           ],
-          "tool_queue_offset": 12,
-          "tool_count": 1,
-          "tool_ids1": [
-            25
-          ]
+          "tool_queue_offset": 13,
+          "tool_count": 0,
+          "tool_ids1": []
         },
         "4": {
           "belong_king_id1": 1,
@@ -4057,7 +4059,7 @@
             48,
             67
           ],
-          "tool_queue_offset": 9,
+          "tool_queue_offset": 11,
           "tool_count": 1,
           "tool_ids1": [
             5
@@ -4239,8 +4241,10 @@
             156
           ],
           "tool_queue_offset": 13,
-          "tool_count": 0,
-          "tool_ids1": []
+          "tool_count": 1,
+          "tool_ids1": [
+            28
+          ]
         },
         "4": {
           "belong_king_id1": 3,
@@ -4269,11 +4273,11 @@
             158,
             161
           ],
-          "tool_queue_offset": 10,
+          "tool_queue_offset": 12,
           "tool_count": 2,
           "tool_ids1": [
-            4,
-            26
+            26,
+            28
           ]
         }
       }
@@ -4422,7 +4426,7 @@
             96,
             157
           ],
-          "tool_queue_offset": 13,
+          "tool_queue_offset": 14,
           "tool_count": 1,
           "tool_ids1": [
             21
@@ -4449,10 +4453,9 @@
             125,
             162
           ],
-          "tool_queue_offset": 12,
-          "tool_count": 2,
+          "tool_queue_offset": 14,
+          "tool_count": 1,
           "tool_ids1": [
-            10,
             27
           ]
         }
@@ -4608,7 +4611,7 @@
             183,
             186
           ],
-          "tool_queue_offset": 14,
+          "tool_queue_offset": 15,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -4640,7 +4643,7 @@
             170,
             153
           ],
-          "tool_queue_offset": 14,
+          "tool_queue_offset": 15,
           "tool_count": 3,
           "tool_ids1": [
             6,
@@ -4789,11 +4792,10 @@
             145,
             152
           ],
-          "tool_queue_offset": 14,
-          "tool_count": 2,
+          "tool_queue_offset": 15,
+          "tool_count": 1,
           "tool_ids1": [
-            6,
-            30
+            6
           ]
         },
         "4": {
@@ -4821,7 +4823,7 @@
             94,
             159
           ],
-          "tool_queue_offset": 17,
+          "tool_queue_offset": 18,
           "tool_count": 0,
           "tool_ids1": []
         }
@@ -5030,7 +5032,7 @@
             126,
             168
           ],
-          "tool_queue_offset": 17,
+          "tool_queue_offset": 18,
           "tool_count": 0,
           "tool_ids1": []
         }
@@ -5130,9 +5132,8 @@
             130
           ],
           "tool_queue_offset": 13,
-          "tool_count": 2,
+          "tool_count": 1,
           "tool_ids1": [
-            23,
             29
           ]
         },
@@ -5160,10 +5161,8 @@
             168
           ],
           "tool_queue_offset": 17,
-          "tool_count": 1,
-          "tool_ids1": [
-            23
-          ]
+          "tool_count": 0,
+          "tool_ids1": []
         },
         "3": {
           "belong_king_id1": 6,
@@ -5223,12 +5222,9 @@
             113,
             120
           ],
-          "tool_queue_offset": 17,
-          "tool_count": 2,
-          "tool_ids1": [
-            23,
-            30
-          ]
+          "tool_queue_offset": 18,
+          "tool_count": 0,
+          "tool_ids1": []
         }
       }
     },
@@ -5323,7 +5319,7 @@
           "person_ids0": [
             177
           ],
-          "tool_queue_offset": 15,
+          "tool_queue_offset": 14,
           "tool_count": 2,
           "tool_ids1": [
             21,
@@ -5349,7 +5345,7 @@
           "person_ids0": [
             167
           ],
-          "tool_queue_offset": 18,
+          "tool_queue_offset": 17,
           "tool_count": 2,
           "tool_ids1": [
             11,
@@ -5379,9 +5375,8 @@
             104
           ],
           "tool_queue_offset": 16,
-          "tool_count": 2,
+          "tool_count": 1,
           "tool_ids1": [
-            10,
             20
           ]
         },
@@ -5408,7 +5403,7 @@
             137,
             103
           ],
-          "tool_queue_offset": 19,
+          "tool_queue_offset": 18,
           "tool_count": 1,
           "tool_ids1": [
             15
@@ -5507,7 +5502,7 @@
           "person_ids0": [
             155
           ],
-          "tool_queue_offset": 17,
+          "tool_queue_offset": 16,
           "tool_count": 1,
           "tool_ids1": [
             24
@@ -5530,7 +5525,7 @@
           "person_queue_offset": 162,
           "person_count": 0,
           "person_ids0": [],
-          "tool_queue_offset": 20,
+          "tool_queue_offset": 19,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -5553,7 +5548,7 @@
           "person_ids0": [
             97
           ],
-          "tool_queue_offset": 18,
+          "tool_queue_offset": 17,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -5578,9 +5573,11 @@
             110,
             122
           ],
-          "tool_queue_offset": 20,
-          "tool_count": 0,
-          "tool_ids1": []
+          "tool_queue_offset": 19,
+          "tool_count": 1,
+          "tool_ids1": [
+            24
+          ]
         }
       }
     },
@@ -5678,7 +5675,7 @@
             185,
             186
           ],
-          "tool_queue_offset": 18,
+          "tool_queue_offset": 17,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -5699,7 +5696,7 @@
           "person_queue_offset": 162,
           "person_count": 0,
           "person_ids0": [],
-          "tool_queue_offset": 20,
+          "tool_queue_offset": 19,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -5720,7 +5717,7 @@
           "person_queue_offset": 153,
           "person_count": 0,
           "person_ids0": [],
-          "tool_queue_offset": 18,
+          "tool_queue_offset": 17,
           "tool_count": 1,
           "tool_ids1": [
             12
@@ -5853,7 +5850,7 @@
             136,
             140
           ],
-          "tool_queue_offset": 18,
+          "tool_queue_offset": 17,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -5879,7 +5876,7 @@
             129,
             141
           ],
-          "tool_queue_offset": 20,
+          "tool_queue_offset": 19,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -5908,7 +5905,7 @@
             153,
             188
           ],
-          "tool_queue_offset": 19,
+          "tool_queue_offset": 18,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -6039,7 +6036,7 @@
           "person_ids0": [
             180
           ],
-          "tool_queue_offset": 18,
+          "tool_queue_offset": 17,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -6062,7 +6059,7 @@
           "person_ids0": [
             155
           ],
-          "tool_queue_offset": 20,
+          "tool_queue_offset": 19,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -6087,7 +6084,7 @@
             19,
             173
           ],
-          "tool_queue_offset": 19,
+          "tool_queue_offset": 18,
           "tool_count": 2,
           "tool_ids1": [
             1,
@@ -6220,7 +6217,7 @@
             53,
             133
           ],
-          "tool_queue_offset": 18,
+          "tool_queue_offset": 17,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -6246,7 +6243,7 @@
             94,
             95
           ],
-          "tool_queue_offset": 20,
+          "tool_queue_offset": 19,
           "tool_count": 1,
           "tool_ids1": [
             29
@@ -6275,7 +6272,7 @@
             14,
             166
           ],
-          "tool_queue_offset": 21,
+          "tool_queue_offset": 20,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -6396,9 +6393,11 @@
             127,
             182
           ],
-          "tool_queue_offset": 18,
-          "tool_count": 0,
-          "tool_ids1": []
+          "tool_queue_offset": 17,
+          "tool_count": 1,
+          "tool_ids1": [
+            33
+          ]
         },
         "2": {
           "belong_king_id1": 0,
@@ -6419,9 +6418,11 @@
           "person_ids0": [
             162
           ],
-          "tool_queue_offset": 21,
-          "tool_count": 0,
-          "tool_ids1": []
+          "tool_queue_offset": 20,
+          "tool_count": 1,
+          "tool_ids1": [
+            33
+          ]
         },
         "3": {
           "belong_king_id1": 7,
@@ -6444,10 +6445,11 @@
             99,
             163
           ],
-          "tool_queue_offset": 21,
-          "tool_count": 1,
+          "tool_queue_offset": 20,
+          "tool_count": 2,
           "tool_ids1": [
-            17
+            17,
+            33
           ]
         },
         "4": {
@@ -6474,9 +6476,10 @@
             132
           ],
           "tool_queue_offset": 23,
-          "tool_count": 1,
+          "tool_count": 2,
           "tool_ids1": [
-            16
+            16,
+            33
           ]
         }
       }
@@ -6573,8 +6576,8 @@
           "tool_queue_offset": 18,
           "tool_count": 2,
           "tool_ids1": [
-            14,
-            18
+            18,
+            13
           ]
         },
         "2": {
@@ -6648,7 +6651,7 @@
             130,
             166
           ],
-          "tool_queue_offset": 24,
+          "tool_queue_offset": 25,
           "tool_count": 0,
           "tool_ids1": []
         }
@@ -6797,8 +6800,10 @@
             18
           ],
           "tool_queue_offset": 22,
-          "tool_count": 0,
-          "tool_ids1": []
+          "tool_count": 1,
+          "tool_ids1": [
+            26
+          ]
         },
         "4": {
           "belong_king_id1": 3,
@@ -6820,7 +6825,7 @@
             128,
             133
           ],
-          "tool_queue_offset": 24,
+          "tool_queue_offset": 25,
           "tool_count": 0,
           "tool_ids1": []
         }
@@ -6967,7 +6972,7 @@
           "person_ids0": [
             171
           ],
-          "tool_queue_offset": 22,
+          "tool_queue_offset": 23,
           "tool_count": 0,
           "tool_ids1": []
         },
@@ -6988,7 +6993,7 @@
           "person_queue_offset": 173,
           "person_count": 0,
           "person_ids0": [],
-          "tool_queue_offset": 24,
+          "tool_queue_offset": 25,
           "tool_count": 1,
           "tool_ids1": [
             20

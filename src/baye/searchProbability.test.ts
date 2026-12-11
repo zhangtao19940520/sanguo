@@ -26,6 +26,39 @@ function fixture(iq: number) {
 }
 
 describe('搜索武将概率调整', () => {
+  it.each(['1', '2', '3', '4'])('剧本 %s 每件道具只出现一次，城市道具可由任意武将搜索', period => {
+    const periodData = data.periods[period as keyof typeof data.periods];
+    const forceId = periodData.persons.find(p => p.is_king && data.cities.some(c => c.periods[period as keyof typeof c.periods].belong_king_id1 === p.id + 1))!.id;
+    const s = newGame(period, forceId, 42);
+    const actor = s.officers.find(o => o.forceId === forceId && o.name !== '曹操' && o.name !== '赵云')!;
+    actor.iq = 150;
+    const random = vi.spyOn(rng, 'randInt');
+    const pickItem = vi.spyOn(rng, 'pick');
+    for (const item of data.goods) {
+      const equipped = s.officers.filter(o => o.equip.includes(item.id));
+      const locations = s.cities.flatMap(city => city.goods.filter(g => g.id === item.id).map(g => ({ city, g })));
+      expect(equipped.length + locations.length, `${period}/${item.name}`).toBe(1);
+      if (!locations.length) continue;
+      const { city, g } = locations[0];
+      city.forceId = forceId;
+      actor.cityId = city.id;
+      const index = city.goods.filter(entry => !entry.found).indexOf(g);
+      random.mockReset().mockImplementation((_s, min) => min).mockReturnValueOnce(507).mockReturnValueOnce(0);
+      pickItem.mockImplementation((_state, list) => list[index]);
+      execute(s, { kind: 'search', cityId: city.id, officerId: actor.id, forceId, slot: 0 });
+      expect(g.found, `${period}/${item.name}`).toBe(true);
+    }
+  });
+
+  it.each([['2', '夏侯恩'], ['4', '赵云']])('剧本 %s 保留%s装备的青虹剑', (period, name) => {
+    const periodData = data.periods[period as keyof typeof data.periods];
+    const forceId = periodData.persons.find(p => p.is_king && data.cities.some(c => c.periods[period as keyof typeof c.periods].belong_king_id1 === p.id + 1))!.id;
+    const s = newGame(period, forceId, 42);
+    const sword = data.goods.find(g => g.name === '青虹剑')!;
+    expect(s.officers.find(o => o.name === name)!.equip).toContain(sword.id);
+    expect(s.cities.some(c => c.goods.some(g => g.id === sword.id))).toBe(false);
+  });
+
   it.each([55, 80, 150])('智力 %i 的得将率精确为最初的 2.028 倍，保留智力取整', iq => {
     const { s, target, search } = fixture(iq);
     const random = vi.spyOn(rng, 'randInt');
