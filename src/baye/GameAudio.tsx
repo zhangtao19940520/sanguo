@@ -7,8 +7,16 @@ export function playGameCue(cue: Cue = 'click') {
   document.dispatchEvent(new CustomEvent('sgby-audio-cue', { detail: cue }));
 }
 const base = `${import.meta.env.BASE_URL}audio/`;
-const tracks: Record<Scene, string> = { menu: 'mountains-rivers.mp3', strategy: 'quiet-council.mp3', battle: 'war-drums.mp3' };
-const titles: Record<Scene, string> = { menu: '山河序章', strategy: '帷幄清风', battle: '沙场点兵' };
+const tracks = {
+  menu: [{ title: '山河序章', file: 'mountains-rivers.mp3' }],
+  strategy: [
+    { title: '江南春渡', file: 'spring-ferry.mp3' },
+    { title: '北关行云', file: 'northern-pass.mp3' },
+    { title: '帷幄清风', file: 'quiet-council.mp3' },
+    { title: '庭前月色', file: 'moonlit-court.mp3' },
+  ],
+  battle: [{ title: '沙场点兵', file: 'war-drums.mp3' }],
+};
 const defaults: Preferences = { music: 35, effects: 55 };
 
 function readPreferences(): Preferences {
@@ -20,7 +28,7 @@ function readPreferences(): Preferences {
   } catch { return defaults; }
 }
 
-class GameSound {
+export class GameSound {
   private context: AudioContext | null = null;
   private buffers = new Map<Cue, AudioBuffer>();
   private music: HTMLAudioElement | null = null;
@@ -32,6 +40,14 @@ class GameSound {
   private lastCue = 0;
   private disposed = false;
   preferences = defaults;
+
+  private mapIndex = -1;
+
+  constructor(private onMapTrack: (index: number) => void) {}
+
+  nextTrack() {
+    if (this.scene === 'strategy') this.update('strategy', this.preferences, true);
+  }
 
   unlock(scene: Scene) {
     if (this.disposed) return;
@@ -54,20 +70,35 @@ class GameSound {
     this.update(scene, this.preferences);
   }
 
-  update(scene: Scene, preferences: Preferences) {
+  update(scene: Scene, preferences: Preferences, advance = false) {
     this.preferences = preferences;
     if (!this.unlocked || this.disposed) return;
-    if (this.scene !== scene) {
+    if (this.scene !== scene || advance) {
       window.clearInterval(this.fade);
       this.previous?.pause();
+      if (this.music) {
+        this.music.onended = null;
+        this.music.ontimeupdate = null;
+      }
       this.previous = this.music;
       this.scene = scene;
-      this.music = new Audio(`${base}${tracks[scene]}`);
-      this.music.loop = true;
+      if (scene === 'strategy') {
+        this.mapIndex = (this.mapIndex + 1) % tracks.strategy.length;
+        this.onMapTrack(this.mapIndex);
+      }
+      const track = tracks[scene][scene === 'strategy' ? this.mapIndex : 0];
+      this.music = new Audio(`${base}${track.file}`);
+      this.music.loop = scene !== 'strategy';
       this.music.preload = 'auto';
       this.music.volume = 0;
       const old = this.previous;
       const next = this.music;
+      if (scene === 'strategy') {
+        next.onended = () => this.nextTrack();
+        next.ontimeupdate = () => {
+          if (!next.paused && next.duration - next.currentTime <= 0.9) this.nextTrack();
+        };
+      }
       const oldVolume = old?.volume ?? 0;
       const start = performance.now();
       const step = () => {
@@ -124,13 +155,14 @@ class GameSound {
 }
 
 export function useGameAudio(scene: Scene, error: string) {
+  const [mapIndex, setMapIndex] = useState(0);
   const [preferences, setPreferences] = useState(readPreferences);
   const audiblePreferences = useRef(preferences.music || preferences.effects ? preferences : defaults);
   const engine = useRef<GameSound | null>(null);
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
   useEffect(() => {
-    const sound = new GameSound();
+    const sound = new GameSound(setMapIndex);
     engine.current = sound;
     sound.preferences = readPreferences();
     const unlock = () => sound.unlock(sceneRef.current);
@@ -177,15 +209,19 @@ export function useGameAudio(scene: Scene, error: string) {
       setPreferences({ music: 0, effects: 0 });
     } else setPreferences(audiblePreferences.current);
   };
-  return { preferences, setPreferences, toggleMute, trackTitle: titles[scene] };
+  const trackTitle = tracks[scene][scene === 'strategy' ? mapIndex : 0].title;
+  const nextTrack = scene === 'strategy' ? () => engine.current?.nextTrack() : null;
+  return { preferences, setPreferences, toggleMute, trackTitle, nextTrack };
 }
 
 export function AudioSettings({ audio }: { audio: ReturnType<typeof useGameAudio> }) {
-  const { preferences, setPreferences, toggleMute, trackTitle } = audio;
+  const { preferences, setPreferences, toggleMute, trackTitle, nextTrack } = audio;
   const muted = !preferences.music && !preferences.effects;
   return <section className="baye-audio-settings" aria-label="音乐与音效">
     <div className="baye-settings-heading"><h4>音乐与音效</h4><button className="baye-mute-button" aria-pressed={muted} onClick={toggleMute}>{muted ? '恢复声音' : '全部静音'}</button></div>
-    <p className="baye-now-playing"><span aria-hidden="true">♫</span> {trackTitle}<span>随场景切换</span></p>
+    <p className="baye-now-playing"><span aria-hidden="true">♫</span> {trackTitle}
+      {nextTrack ? <button type="button" onClick={nextTrack}>下一首</button> : <span>随场景切换</span>}
+    </p>
     <label className="baye-volume-row"><span><b>背景音乐</b><small>山河入曲，运筹帷幄</small></span><input aria-label="背景音乐音量" type="range" min="0" max="100" value={preferences.music} onChange={e => setPreferences(p => ({ ...p, music: Number(e.target.value) }))} /><output>{preferences.music}%</output></label>
     <label className="baye-volume-row"><span><b>操作音效</b><small>点击、确认与右键取消</small></span><input aria-label="点击音效音量" type="range" min="0" max="100" value={preferences.effects} onChange={e => setPreferences(p => ({ ...p, effects: Number(e.target.value) }))} /><output>{preferences.effects}%</output></label>
   </section>;

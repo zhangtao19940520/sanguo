@@ -2613,7 +2613,8 @@ button > .baye-icon { margin-right: 7px; }
 .baye-audio-settings { padding: 18px 20px 8px; border: 1px solid #8b79543d; background: linear-gradient(130deg, #31403245, #101a1555); border-radius: 5px; }
 .baye-settings-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .baye-settings-heading h4 { margin: 0; color: #ddc894; font: 600 17px var(--font-serif); letter-spacing: 2px; }
-.baye-settings-heading .baye-mute-button { padding: 5px 10px; font-size: 13px; border-color: #8b79545c; background: transparent; color: #cfc4a8; }
+.baye-now-playing > button { margin-left: auto; }
+.baye-now-playing > button, .baye-settings-heading .baye-mute-button { padding: 5px 10px; font-size: 13px; border-color: #8b79545c; background: transparent; color: #cfc4a8; }
 .baye-mute-button[aria-pressed="true"] { background: #a38b4f24; border-color: #c5a869; }
 .baye-now-playing { display: flex; align-items: center; gap: 7px; margin: 11px 0 14px; color: #c3b58f; font-size: 14px; }
 .baye-now-playing > span:last-child { margin-left: auto; color: #929d8b; font-size: 13px; }

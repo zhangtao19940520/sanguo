@@ -1,4 +1,5 @@
-import { randInt } from "../engine/rng";
+import { skillWeather } from './skillWeather';
+import { chance, randInt } from "../engine/rng";
 import { terrainCombatModifiers } from "./terrain";
 import {
   data,
@@ -291,6 +292,7 @@ export function skillError(
   const sk = data.skills.find((s) => s.id === id);
   if (!sk || !skillIds(u).includes(id)) return "尚未习得";
   if (u.state === 2) return "禁咒中";
+  if (id === 22 && b.weatherChangeDay?.[u.side] === b.day) return "今日已天变";
   if (u.mp < sk.ef.useMp) return "技力不足";
   if (!Object.values(sk.ef.weather)[b.weather - 1]) return "天气不符";
   if (!Object.values(sk.ef.oland)[land(b, u)]) return "自身地形不符";
@@ -306,22 +308,53 @@ export function skillError(
   if (!inRange(u, t, sk.range_9x9.flat(), 9)) return "目标不在技能范围";
   return null;
 }
-function skillSuccessRoll(u: Pick<Unit, 'iq' | 'level'>, t: Pick<Unit, 'iq' | 'level'>) {
-  return { maximum: t.iq + t.level + 24, threshold: Math.floor((u.iq + u.level + 5) / 2) };
+type SkillStats = Pick<Unit, 'iq' | 'level'>;
+export function baseSkillChance(u: SkillStats, t: SkillStats) {
+  return Math.min(1, (Math.floor((u.iq + u.level + 5) / 2) + 1) / (t.iq + t.level + 25));
 }
-/** Exact probability over the inclusive integer roll used by settlement. No RNG consumed. */
-export function skillSuccessChance(u: Pick<Unit, 'iq' | 'level'>, t: Pick<Unit, 'iq' | 'level'>, id: number) {
+
+export function skillSuccessChance(u: SkillStats, t: SkillStats, id: number, weather: number) {
   if (id === 22 || id === 30) return 1;
-  const { maximum, threshold } = skillSuccessRoll(u, t);
-  return Math.max(0, Math.min(maximum + 1, threshold + 1)) / (maximum + 1);
+  const { points, power } = skillWeather(id, weather);
+  if (!power) return 0;
+  return Math.max(.05, Math.min(.95, baseSkillChance(u, t) + points / 100));
 }
+
+export function skillAmounts(b: Battle, u: Unit, p: Unit, id: number) {
+  const { ef } = data.skills.find(s => s.id === id)!;
+  if (id === 27) {
+    const hurt = b.units.filter(a => canJoinSiege(a, u, p))
+      .reduce((sum, a) => sum + damage(b, a, p), 0);
+    return { hurt, burn: 0 };
+  }
+  const factors = [
+    Object.values(ef.weather)[b.weather - 1],
+    Object.values(ef.earm)[p.type],
+    Object.values(ef.eland)[land(b, p)],
+    Object.values(ef.oland)[land(b, u)],
+  ];
+  const scale = (base: number) => factors.reduce((v, f) => Math.floor(v * f / 100), base);
+  return { hurt: scale(ef.power), burn: scale(ef.destroy) };
+}
+
 export const formatSkillChance = (chance: number) => `${Math.round(chance * 1000) / 10}%`;
+
+function canJoinSiege(a: Unit, u: Unit, t: Unit) {
+  return a.side === u.side &&
+        a.state !== 8 &&
+        [
+          [-1, 0],
+          [-1, 1],
+          [0, 1],
+        ].some(([x, y]) => a.x === t.x + x && a.y === t.y + y);
+}
 
 function skill(b: Battle, u: Unit, id: number, t?: Unit, ev?: BattleEvent[]) {
   const sk = data.skills.find((s) => s.id === id)!;
   u.mp -= sk.ef.useMp;
   if (id === 22) {
-    b.weather = randInt(b, 1, 5);
+    b.weather = (b.weather - 1 + randInt(b, 1, 4)) % 5 + 1;
+    (b.weatherChangeDay ??= {})[u.side] = b.day;
     u.experience = (u.experience + 8) % 256;
     b.logs.push(`${u.name}施展天变`);
     ev?.push({ kind: "skill", actor: u.officerId, skill: id, failed: false, deltas: [], weather: b.weather });
@@ -337,10 +370,7 @@ function skill(b: Battle, u: Unit, id: number, t?: Unit, ev?: BattleEvent[]) {
     return;
   }
   if (!t) return;
-  const { maximum, threshold } = skillSuccessRoll(u, t);
-  if (
-    randInt(b, 0, maximum) > threshold
-  ) {
+  if (!chance(b, skillSuccessChance(u, t, id, b.weather))) {
     b.logs.push(`${u.name}施展${sk.name}失败`);
     ev?.push({ kind: "skill", actor: u.officerId, target: t.officerId, skill: id, failed: true, deltas: [] });
     return;
@@ -351,15 +381,7 @@ function skill(b: Battle, u: Unit, id: number, t?: Unit, ev?: BattleEvent[]) {
     let attackers = 0,
       gained = 0;
     for (const a of b.units)
-      if (
-        a.side === u.side &&
-        a.state !== 8 &&
-        [
-          [-1, 0],
-          [-1, 1],
-          [0, 1],
-        ].some(([x, y]) => a.x === t.x + x && a.y === t.y + y)
-      ) {
+      if (canJoinSiege(a, u, t)) {
         attackers++;
         const d = Math.min(t.arms, damage(b, a, t));
         t.arms -= d;
@@ -408,16 +430,7 @@ function skill(b: Battle, u: Unit, id: number, t?: Unit, ev?: BattleEvent[]) {
   const defeated: number[] = [];
   let gained = 0;
   for (const p of targets) {
-    const factors = [
-      Object.values(sk.ef.weather)[b.weather - 1],
-      Object.values(sk.ef.earm)[p.type],
-      Object.values(sk.ef.eland)[land(b, p)],
-      Object.values(sk.ef.oland)[land(b, u)],
-    ];
-    const scale = (base: number) =>
-      factors.reduce((v, p) => Math.floor((v * p) / 100), base);
-    const hurt = scale(sk.ef.power),
-      burn = scale(sk.ef.destroy),
+    const { hurt, burn } = skillAmounts(b, u, p, id),
       before = p.arms,
       beforeState = p.state;
     p.arms =
@@ -477,6 +490,25 @@ function finishAction(b: Battle, u: Unit, ev?: BattleEvent[]) {
   if (!b.result && u.side === 0 && land(b, u) === 5)
     b.result = { winner: 0, reason: "攻方占领城池" };
 }
+// 用预计损兵或恢复量比较合法目标，状态效果折算为兵力价值。
+export function bestBattleSkill(b: Battle, u: Unit) {
+  let best: { id: number; target: Unit; score: number } | undefined;
+  for (const id of skillIds(u)) {
+    if (id === 22 || id === 30) continue;
+    const { ef } = data.skills.find(s => s.id === id)!;
+    for (const target of b.units) {
+      if (skillError(b, u, id, target)) continue;
+      const { hurt, burn } = skillAmounts(b, u, target, id);
+      const troops = ef.aim & 1 ? Math.max(0, Math.min(hurt, capacity(target) - target.arms))
+        : Math.min(hurt, target.arms);
+      const status = ef.state && target.state !== ef.state ? Math.min(500, target.arms) : 0;
+      const score = skillSuccessChance(u, target, id, b.weather) * (troops + status + burn);
+      if (score > (best?.score ?? 0)) best = { id, target, score };
+    }
+  }
+  return best;
+}
+
 function beginDay(b: Battle) {
   b.day++;
   if (b.day > 30) {
@@ -583,19 +615,10 @@ export function aiSide(b: Battle, side: 0 | 1, ev?: BattleEvent[]) {
       randInt(b, 0, 149) <= u.iq &&
       (u.type === 5 || randInt(b, 0, Math.max(1, u.arms) - 1) < capacity(u) / 2)
     ) {
-      const ids = skillIds(u).filter((id) => ![22, 30].includes(id));
-      if (ids.length) {
-        const id = ids[randInt(b, 0, ids.length - 1)];
-        const sk = data.skills.find((s) => s.id === id)!;
-        const t = b.units.find(
-          (t) =>
-            !skillError(b, u, id, t) &&
-            (!(sk.ef.aim & 1) || t.arms < capacity(t) * 0.75)
-        );
-        if (t) {
-          skill(b, u, id, t, ev);
-          done = true;
-        }
+      const choice = bestBattleSkill(b, u);
+      if (choice) {
+        skill(b, u, choice.id, choice.target, ev);
+        done = true;
       }
     }
     if (!done) {

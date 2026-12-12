@@ -1508,7 +1508,7 @@ export default function BayeApp({
       />}
       {screen === "game" && state?.phase === "orders" && state.over === "playing" && playerTurnNote &&
         !seasonTransition && !reports.length && !income && !disasters && (
-        <Dialog title="新月 · 策略开始" className="baye-player-turn-dialog" onClose={() => setPlayerTurnNote(null)}>
+        <Dialog title="新月 · 策略开始" className="baye-player-turn-dialog" closeOnAnyClick onClose={() => setPlayerTurnNote(null)}>
           <div className="baye-player-turn-message">
             <div className="baye-player-turn-officer"><OfficerAvatar name={playerTurnNote.name} size={76} /><b>{playerTurnNote.name}</b></div>
             <div><span className="baye-player-turn-date">{state.year} 年 · {state.month} 月</span><p>“{playerTurnNote.text}”</p></div>

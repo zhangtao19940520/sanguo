@@ -1,0 +1,112 @@
+.baye-dialog.baye-result {
+  --accent: #ffdc91;
+  --glow: #9d672f66;
+  --base: #191c18;
+  --rule: #cda96366;
+  position: relative;
+  box-sizing: border-box;
+  padding: 0;
+  gap: 0;
+  width: min(560px, 94vw);
+  max-height: 94dvh;
+  background: var(--base);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  text-align: center;
+  font-family: var(--font-serif);
+}
+.baye-result.is-defeat {
+  --accent: #ffad98;
+  --glow: #87392977;
+  --base: #1d191a;
+  --rule: #c47d6966;
+}
+.baye-result::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
+  border-image: url('./assets/bronze-fret-frame-v2.png') 128 / 32px stretch;
+  pointer-events: none;
+}
+.baye-result > .modal-head { display: none; }
+.baye-dialog.baye-result > .modal-body {
+  padding: 0 0 30px;
+  scrollbar-gutter: auto;
+}
+.baye-result-scene {
+  position: relative;
+  isolation: isolate;
+  padding: 36px 0 32px;
+  background: radial-gradient(ellipse at 50% 35%, var(--glow), transparent 72%);
+  text-shadow: 0 2px 6px #000, 0 0 16px #000;
+}
+.baye-result-scene::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('./assets/menu-battlefield-horizon.png') center bottom / 112% auto no-repeat;
+  filter: sepia(.6) brightness(1.35);
+  opacity: .8;
+  mask-image: linear-gradient(transparent, black 42%, black 80%, transparent);
+}
+.is-defeat .baye-result-scene::before { filter: grayscale(1); opacity: .55; }
+.baye-result-place {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  letter-spacing: .14em;
+  color: #f1ddba;
+  font-size: 15px;
+}
+.baye-result-place::before, .baye-result-place::after {
+  content: '';
+  width: 12%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent));
+}
+.baye-result-place::after { transform: rotate(180deg); }
+.baye-result-scene h2 {
+  font-size: clamp(36px, 11vw, 58px);
+  letter-spacing: .2em;
+  text-indent: .2em;
+  color: var(--accent);
+  line-height: 1.3;
+  margin: 12px 0;
+}
+.baye-result-reason { color: #fff3da; font-size: 18px; letter-spacing: .14em; }
+.baye-result-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 7%;
+  padding: 16px 0;
+  border-block: 1px solid var(--rule);
+  background: linear-gradient(90deg, transparent, #ffe6aa0a, transparent);
+}
+.baye-result-stats > div + div { border-left: 1px solid var(--rule); }
+.baye-result-stats dt { color: #cabfa8; font-size: 13px; letter-spacing: .1em; }
+.baye-result-stats dd { color: #fff0d0; font-weight: 700; font-size: clamp(16px, 4vw, 22px); margin: 5px 0 0; }
+.baye-result .modal-body p { margin: 18px 16px; color: #bfb6a6; font-size: 13px; }
+.baye-result button.primary {
+  width: min(260px, 78%);
+  min-height: 45px;
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  background: linear-gradient(#f3d496, #cfa45e);
+  color: #322410;
+  font: 700 16px var(--font-serif);
+  letter-spacing: .1em;
+}
+.baye-result.is-defeat button.primary { background: linear-gradient(#994739, #743027); color: #ffeed5; }
+.baye-result button.primary:hover { filter: brightness(1.12); }
+@media (max-height: 480px) {
+  .baye-dialog.baye-result { line-height: 1.25; }
+  .baye-result-scene { padding: 18px 0 12px; }
+  .baye-result-scene h2 { margin: 4px 0; font-size: 36px; }
+  .baye-result-stats { padding: 7px 0; }
+  .baye-result-stats dd { font-size: 18px; margin-top: 3px; }
+  .baye-result .modal-body p { margin: 10px 12px; }
+  .baye-dialog.baye-result > .modal-body { padding-bottom: 18px; }
+}

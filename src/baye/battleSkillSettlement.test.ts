@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { skillFixture } from '../../tests/audit-skills';
-import { applyBattle, damage, inRange, land, skillError } from './battle';
+import { applyBattle, damage, inRange, land, skillSuccessChance, skillError } from './battle';
 import { capacity, data } from './data';
 import { playbackArms } from './battlePresentation';
 import { skillVisuals } from './battleSkillFx';
-import { randInt } from '../engine/rng';
+import { rand } from '../engine/rng';
 
 describe('计谋选取范围', () => {
   it('火攻覆盖距离1～3格，飞矢只覆盖距离3格，两者外轮廓相同但内圈不同', () => {
@@ -49,8 +49,7 @@ describe('计谋单次结算与飘字', () => {
     const target = b.units.find(unit => !skillError(b, actor, id, unit)) ?? b.units[1];
     // Choose a successful roll, including self-targeted friendly skills.
     for (let seed = 0; seed < 100; seed++) {
-      if (randInt({ rngState: seed }, 0, target.iq + target.level + 24)
-        <= Math.floor((actor.iq + actor.level + 5) / 2)) {
+      if (rand({ rngState: seed }) < skillSuccessChance(actor, target, id, b.weather)) {
         b.rngState = seed;
         break;
       }

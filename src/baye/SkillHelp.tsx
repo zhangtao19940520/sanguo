@@ -1,15 +1,16 @@
+import { weatherEffectText } from './skillWeather';
 import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { data } from './data';
 
-export function SkillHelp({ id, unavailable }: { id: number; unavailable?: string | null }) {
+export function SkillHelp({ id, unavailable, weather }: { id: number; weather: number; unavailable?: string | null }) {
   const skill = data.skills.find(skill => skill.id === id)!;
   const tooltipId = useId();
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const show = (element: HTMLElement) => {
     const rect = element.getBoundingClientRect(), width = Math.min(276, innerWidth - 24);
     setPosition({ left: Math.max(12, Math.min(innerWidth - width - 12, rect.right + 8)),
-      top: Math.max(12, Math.min(innerHeight - 190, rect.top)) });
+      top: Math.max(12, Math.min(innerHeight - 230, rect.top)) });
   };
   return <>
     <button type="button" className="baye-skill-help" aria-label={`${skill.name}说明`}
@@ -24,7 +25,7 @@ export function SkillHelp({ id, unavailable }: { id: number; unavailable?: strin
     </button>
     {position && createPortal(<div id={tooltipId} role="tooltip" className="baye-skill-description" style={position}>
       <b>{skill.name}</b><span>{skill.ef.useMp} 技力 · {id === 22 || id === 30 ? '战场效果' : skill.ef.aim & 1 ? '作用于友军' : '作用于敌军'}</span>
-      <p>{skill.description}</p>{unavailable && <small>当前不可用：{unavailable}</small>}
+      <p>{skill.description}</p><span>{weatherEffectText(id, weather)}</span>{unavailable && <small>当前不可用：{unavailable}</small>}
     </div>, document.body)}
   </>;
 }

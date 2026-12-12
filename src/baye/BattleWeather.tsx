@@ -41,9 +41,17 @@ export function WeatherIcon({ weather, size = 36 }: { weather: number; size?: nu
   );
 }
 
+const weatherHints = [
+  '晴天利于火计、弓箭和骑兵，水计和潜踪受限。',
+  '阴天利于突袭、陷阱和潜踪，火计威力降低。',
+  '风助火势，海啸增强，飞矢、箭雨和天籁受限。',
+  '雨天利于水计和潜踪，火计禁用，骑兵和弓箭受限。',
+  '冰雹下多数攻击计谋禁用，奇门、遁甲和潜踪更易成功。',
+];
+
 export function BattleWeather({ weather }: { weather: number }) {
   return (
-    <span className={`baye-weather weather-${weather}`}>
+    <span title={weatherHints[weather - 1]} className={`baye-weather weather-${weather}`}>
       <WeatherIcon weather={weather} />
       <span className="baye-weather-copy"><small>天候</small><strong>{weatherNames[weather - 1] ?? '未知'}</strong></span>
     </span>

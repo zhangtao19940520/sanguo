@@ -176,6 +176,7 @@ export interface Battle {
   mapId: number;
   day: number;
   weather: number;
+  weatherChangeDay?: Partial<Record<0 | 1, number>>;
   food: [number, number];
   rngState: number;
   result: { winner: 0 | 1; reason: string } | null;

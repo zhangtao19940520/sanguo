@@ -1,3 +1,4 @@
+import { weatherPower } from './skillWeather';
 import { original } from '../data/generated/baye';
 import type { Game, Officer, City, Difficulty } from './types';
 import { newPopulationMonth } from './population';
@@ -18,8 +19,9 @@ const skills = original.skills.map(skill => {
     ef: { ...skill.ef, aim: 0, aim_name: '敌方' } };
   if (skill.id === 30) return { ...skill,
     description: '侦知敌军粮草与主将身份，情报持续至当日结束。' };
+  if (skill.id === 22) return { ...skill, description: '随机切换至另一种天气，直到次日或对方再次改变天气。每方每日限用一次。' };
   return skill;
-});
+}).map(skill => ({ ...skill, ef: { ...skill.ef, weather: weatherPower(skill.id) } }));
 export const data = { ...original, skills };
 export const T = data.constants.tables as Record<string, number[]>;
 export const armsNames = ['骑兵', '步兵', '弓兵', '水军', '极兵', '玄兵'];

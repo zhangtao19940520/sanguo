@@ -1,3 +1,4 @@
+import { skillWeather, weatherEffectText } from './skillWeather';
 import { BattleCommanders } from './BattleCommanders';
 import { battleRosterStatus, rosterStatuses } from './battleRosterStatus';
 import { BattleWeather } from './BattleWeather';
@@ -13,6 +14,7 @@ import { playGameCue } from './GameAudio';
 import type { Battle, BattleCommand, BattleEvent, Unit } from "./types";
 import {
   data,
+  capacity,
   armsNames,
   stateNames,
   terrainNames,
@@ -28,7 +30,7 @@ import {
   defence,
   skillIds,
   skillError,
-  skillSuccessChance,
+  baseSkillChance, skillAmounts, skillSuccessChance,
   formatSkillChance,
   applyBattle,
 } from "./battle";
@@ -46,6 +48,7 @@ import {
   battleLevelUpLines,
   pickLine,
 } from "./officerLines";
+import "./BattleResult.css";
 import { Dialog } from "./Dialog";
 import { BattleTroopIcon } from "./BattleTroopIcon";
 import { terrainDescriptions, terrainCombatModifiers, formatTerrainBonus } from "./terrain";
@@ -54,6 +57,18 @@ import { drawSkillEffect, skillFeedbackFloats } from './battleSkillFx';
 import { battlePointerCell, battlePointerMoved } from './battlePointer';
 import { DEFEAT_DURATION, LEVEL_UP_DURATION, defeatGroup, defeatPose, drawOutcomeBadge, isBattleOutcome, levelUpPose, shouldPlayBattleEvent } from './battleOutcomeFx';
 import { ATTACK_DURATION, attackDisplacement, drawInkAttack } from './battleAttackFx';
+
+function SkillPreview({ b, u, t, id }: { b: Battle; u: Unit; t: Unit; id: number }) {
+  const { hurt, burn } = skillAmounts(b, u, t, id);
+  const heal = u.side === t.side;
+  const amount = Math.max(0, Math.min(hurt, heal ? capacity(t) - t.arms : t.arms));
+  return <small>
+    计谋成功率 {formatSkillChance(skillSuccessChance(u, t, id, b.weather))}（基础 {formatSkillChance(baseSkillChance(u, t))}）
+    <br/>{weatherEffectText(id, b.weather)}
+    {hurt > 0 && <><br/>成功后{heal ? '恢复' : '损兵'} {amount}</>}
+    {burn > 0 && <> · 毁粮 {Math.min(burn, b.food[t.side])}</>}
+  </small>;
+}
 
 function TerrainDetails({ terrain, selectedType }: { terrain: number; selectedType?: number }) {
   return <section className="baye-terrain-details">
@@ -417,7 +432,7 @@ export function BattleScreen({
     const left = Math.max(8, Math.min(boardDimensions.width - box.offsetWidth - 8, cellLeft - box.offsetWidth - 8));
     const top = Math.max(8, Math.min(boardDimensions.height - box.offsetHeight - 8, cellTop - box.offsetHeight - 8));
     setTooltipPosition(previous => previous.left === left && previous.top === top ? previous : { left, top });
-  }, [hoverUnit?.officerId, hoverUnit?.x, hoverUnit?.y, mapFrame.left, mapFrame.top, mapFrame.side, boardDimensions.width, boardDimensions.height]);
+  }, [mode, skill, b.weather, hoverUnit?.officerId, hoverUnit?.x, hoverUnit?.y, mapFrame.left, mapFrame.top, mapFrame.side, boardDimensions.width, boardDimensions.height]);
   const moves =
       u && mode === "move" ? reachable(b, u) : new Map<string, number>(),
     available =
@@ -983,7 +998,7 @@ export function BattleScreen({
           ctx.strokeStyle = '#d8b8ff';
           ctx.lineWidth = 1.3;
           ctx.strokeRect(target.x * 24 + .7, target.y * 24 + .7, 22.6, 22.6);
-          drawTargetMarker(target, true, skillSuccessChance(u, target, skill));
+          drawTargetMarker(target, true, skillSuccessChance(u, target, skill, b.weather));
         }
       }
       ctx.strokeStyle = "#e6c46b";
@@ -1158,6 +1173,9 @@ export function BattleScreen({
   };
   const own = b.units.filter((t) => t.side === b.playerSide)
     .sort((a, c) => Number(a.state === 8) - Number(c.state === 8));
+  const cityName = data.cities.find(city => city.id === b.cityId + 1)?.name ?? '城池';
+  const won = b.result?.winner === b.playerSide;
+  const resultTitle = won ? "此战告捷" : "此战失利";
   const rosterCounts = { ready: 0, acted: 0, defeated: 0, blocked: 0 };
   own.forEach(t => rosterCounts[battleRosterStatus(t)]++);
   // Commands remain anchored beside the troop and use the engine availability checks.
@@ -1232,7 +1250,7 @@ export function BattleScreen({
     >
       <header className="topbar baye-battle-header">
         <div className="baye-battle-heading">
-          <b>{data.cities.find((c) => c.id === b.cityId + 1)?.name ?? "城池"}之战</b>
+          <b>{cityName}之战</b>
           <div><span>第 {b.day} / 30 天</span><BattleWeather weather={b.weather} /></div>
         </div>
         <BattleCommanders battle={b} shownArms={shownArms}
@@ -1334,7 +1352,7 @@ export function BattleScreen({
             </div>
             <div className="baye-battle-tooltip-status">{stateNames[hoverUnit.state]} · {hoverUnit.acted ? '今日已行动' : hoverUnit.origin ? '移动待提交' : '尚未行动'}</div>
             {mode === 'attack' && u && u.side !== hoverUnit.side && canAttack(u, hoverUnit) && <small>预计损兵 {Math.min(hoverUnit.arms, damage(b, u, hoverUnit)).toLocaleString()}</small>}
-            {mode === 'skill' && u && skill && !skillError(b, u, skill, hoverUnit) && <small>计谋成功率 {formatSkillChance(skillSuccessChance(u, hoverUnit, skill))}</small>}
+            {mode === 'skill' && u && skill && !skillError(b, u, skill, hoverUnit) && <SkillPreview b={b} u={u} t={hoverUnit} id={skill}/>}
           </div>}
           {line && (
             <div
@@ -1397,6 +1415,8 @@ export function BattleScreen({
                   <div className="baye-skills">
                     {skillIds(u).map((id) => {
                       const sk = data.skills.find((s) => s.id === id)!;
+                      const { points, power } = skillWeather(id, b.weather);
+                      const trend = points || power - 100;
                       const err = skillError(b, u, id);
                       const gate = err && err !== "请选择目标" ? err : null;
                       return (
@@ -1416,10 +1436,13 @@ export function BattleScreen({
                             }
                           }}
                         >
-                          <span className="baye-skill-name"><SkillIcon id={id}/>{sk.name}</span>
+                          <span className="baye-skill-name"><SkillIcon id={id}/>{sk.name}
+                            {!!power && !!trend && <b title={weatherEffectText(id, b.weather)}
+                              style={{ color: trend > 0 ? '#91d69a' : '#ef9885' }}>{trend > 0 ? '↑' : '↓'}</b>}
+                          </span>
                           <small>{gate ?? `${sk.ef.useMp} 技力`}</small>
                         </button>
-                        <SkillHelp id={id} unavailable={gate}/>
+                        <SkillHelp weather={b.weather} id={id} unavailable={gate}/>
                         </div>
                       );
                     })}
@@ -1710,7 +1733,7 @@ export function BattleScreen({
                     )}`
                   : ""}
                 {mode === 'skill' && u && skill && !skillError(b, u, skill, inspectedUnit)
-                  ? ` · 计谋成功率 ${formatSkillChance(skillSuccessChance(u, inspectedUnit, skill))}` : ''}
+                  ? ` · 计谋成功率 ${formatSkillChance(skillSuccessChance(u, inspectedUnit, skill, b.weather))}` : ''}
               </small></>}
               <TerrainDetails terrain={land(b, inspectCell)} selectedType={inspectedUnit?.type ?? u?.type} />
         </Dialog>
@@ -1803,17 +1826,22 @@ export function BattleScreen({
       )}
       {dayTransition !== null && <BattleDayTransition key={dayTransition}
         day={dayTransition} weather={b.weather}
-        city={data.cities.find(city => city.id === b.cityId + 1)?.name ?? '城池'}
+        city={cityName}
         onComplete={finishDayTransition} />}
       {b.result && (
-        <Dialog
-          title={b.result.winner === b.playerSide ? "此战告捷" : "此战失利"}
-        >
-          <h3>{b.result.reason}</h3>
-          <p>
-            我军余粮 {b.food[b.playerSide]} ·
-            参战将领按原版进行回城、俘虏和溃散结算。
-          </p>
+        <Dialog title={resultTitle} className={`baye-result ${won ? "is-victory" : "is-defeat"}`}>
+          <div className="baye-result-scene">
+            <div className="baye-result-place">{cityName}之战 · 第 {b.day} 天</div>
+            <h2>{resultTitle}</h2>
+            <div className="baye-result-reason">{b.result.reason}</div>
+          </div>
+          <dl className="baye-result-stats">
+            <div><dt>我军在阵</dt><dd>{own.length - rosterCounts.defeated} / {own.length} 将</dd></div>
+            <div><dt>我军余兵</dt><dd>{own.reduce((sum, unit) =>
+              unit.state === 8 ? sum : sum + Math.max(0, unit.arms), 0).toLocaleString()}</dd></div>
+            <div><dt>我军余粮</dt><dd>{b.food[b.playerSide].toLocaleString()}</dd></div>
+          </dl>
+          <p>结算后，参战将领可能回城、被俘或溃散。</p>
           <button className="primary" onClick={onFinish}>
             战后结算 · 继续月份
           </button>

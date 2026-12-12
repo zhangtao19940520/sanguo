@@ -5,6 +5,7 @@ export function Dialog({
   headerExtra,
   children,
   onClose,
+  closeOnAnyClick = false,
   wide = false,
   className = "",
 }: {
@@ -12,6 +13,7 @@ export function Dialog({
   headerExtra?: ReactNode;
   children: ReactNode;
   onClose?: () => void;
+  closeOnAnyClick?: boolean;
   wide?: boolean;
   className?: string;
 }) {
@@ -69,6 +71,9 @@ export function Dialog({
   return (
     <div
       className="overlay baye-overlay"
+      onClick={closeOnAnyClick ? (e) => {
+        if (e.button === 0 && !(e.target as Element).closest("button")) onClose?.();
+      } : undefined}
       onContextMenu={(e) => {
         e.preventDefault();
         e.stopPropagation();
