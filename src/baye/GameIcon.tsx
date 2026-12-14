@@ -3,6 +3,11 @@ import type { OrderKind } from './types';
 
 // Original 24px glyphs: bronze outlines, restrained inlaid accents, no font or
 // remote asset dependency. All icons accompany text and are decorative to AT.
+const archiveBox = <>
+  <path className="icon-inlay" d="M3 13h18l-1 8H4z"/>
+  <path d="M3 13h18l-1 8H4zM10 16.5h4"/>
+</>;
+
 const glyphs = {
   domestic: <><path className="icon-inlay" d="M4 10h16v10H4z"/><path d="M2 10 12 3l10 7M5 8V5h3M7 13v4m10-4v4M10 20v-6h4v6M3 21h18"/></>,
   diplomacy: <><path className="icon-inlay" d="m3 7 5-3 4 3 4-3 5 3v11l-5 3-4-3-4 3-5-3z"/><path d="m3 7 5-3 4 3 4-3 5 3v11l-5 3-4-3-4 3-5-3zM8 4v17M16 4v17M10 11h4m-4 4h4"/></>,
@@ -40,7 +45,12 @@ const glyphs = {
   income: <><path d="M3 21h18M5 17v-5m5 5V9m5 8v-5m5 5V5M3 8l6-5 5 4 7-5"/><path className="icon-inlay" d="M3 21V12h4v9m5 0v-6h4v6m2 0V9h4v12"/></>,
   officer: <><path className="icon-inlay" d="m5 6 7-4 7 4-2 4H7z"/><path d="m5 6 7-4 7 4-2 4H7zM8 11v2a4 4 0 0 0 8 0v-2M3 22v-3l5-3 4 4 4-4 5 3v3M12 2v8"/></>,
   calendar: <><path className="icon-inlay" d="M4 5h16v5H4z"/><path d="M4 5h16v16H4zM8 3v5m8-5v5M4 10h16M8 14h3m3 0h2m-8 4h3"/></>,
-  save: <><path className="icon-inlay" d="M5 4h14v17H5z"/><path d="M5 4h14v17H5zM8 2v20m4-20v20m4-20v20M3 8h18M3 17h18"/></>,
+  archive: <>
+    <path className="icon-inlay" d="M3 5h18v5H3zM4 10h16v10H4z"/>
+    <path d="M3 5h18v5H3zM4 10v10h16V10M9 10v4h6v-4"/>
+  </>,
+  save: <>{archiveBox}<path strokeWidth="2" d="M12 2v8M8 6l4 4 4-4"/></>,
+  load: <>{archiveBox}<path strokeWidth="2" d="M12 10V2M8 6l4-4 4 4"/></>,
   settings: <><path d="M4 5h16M4 12h16M4 19h16"/><path className="icon-inlay" d="M7 3h4v4H7zM14 10h4v4h-4zM6 17h4v4H6z"/><path d="M7 3h4v4H7zM14 10h4v4h-4zM6 17h4v4H6z"/></>,
   report: <><path className="icon-inlay" d="M7 4h11v16H7z"/><path d="M7 4h11v16H7zM7 4H4v4h3m11 12h3v-4h-3M10 8h5m-5 4h5m-5 4h3"/></>,
   crown: <><path className="icon-inlay" d="m3 7 5 4 4-7 4 7 5-4-3 12H6z"/><path d="m3 7 5 4 4-7 4 7 5-4-3 12H6zM6 16h12M8 22h8"/></>,

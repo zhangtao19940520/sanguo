@@ -55,7 +55,7 @@ import { CityProgress } from "./CityProgress";
 import { AudioSettings, useGameAudio, playGameCue } from "./GameAudio";
 import { CorpsPanel } from "./CorpsPanel";
 import { RulerSelection } from "./RulerSelection";
-import { automaticDefense, corpsForCity, corpsName, policies, refreshCorps } from "./corps";
+import { automaticDefense, corpsForCity, corpsName, incomeRows, policies, refreshCorps } from "./corps";
 import { recentMilitaryLogs } from "./militaryMessages";
 import { pickLine, playerTurnLines } from "./officerLines";
 import "./baye.css";
@@ -1064,7 +1064,7 @@ export default function BayeApp({
           </button>
           <button title="军团" aria-label="军团" disabled={advancing || state.phase !== "orders" || state.over !== "playing"} onClick={() => setPanel({ kind: "corps" })}><GameIcon name="officer" size={18} /><span className="baye-header-action-label">军团</span></button>
           <button title="势力总览" aria-label="势力总览" onClick={() => setPanel({ kind: "forces" })}><GameIcon name="diplomacy" size={18} /><span className="baye-header-action-label">势力总览</span></button>
-          <button title="存档管理" aria-label="存档管理" onClick={() => setPanel({ kind: "save" })}><GameIcon name="save" size={18} /><span className="baye-header-action-label">存档管理</span></button>
+          <button title="存档管理" aria-label="存档管理" onClick={() => setPanel({ kind: "save" })}><GameIcon name="archive" size={18} /><span className="baye-header-action-label">存档管理</span></button>
           <button title="菜单" aria-label="菜单" onClick={() => setPanel({ kind: "settings" })}><GameIcon name="settings" size={18} /><span className="baye-header-action-label">菜单</span></button>
           </div>
         </header>
@@ -1213,7 +1213,7 @@ export default function BayeApp({
               <GameIcon name="save" size={18} />存储进度
             </button>
             <button type="button" role="menuitem" onClick={() => { setMonthShortcut(null); setPanel({ kind: "save", mode: "load" }); }}>
-              <GameIcon name="report" size={18} />读取进度
+              <GameIcon name="load" size={18} />读取进度
             </button>
           </div>
         )}
@@ -1319,7 +1319,7 @@ export default function BayeApp({
             <div className="baye-menu-session"><span><GameIcon name="crown" size={20} /><b>{ruler(state, state.playerForceId)?.name ?? "君主"}</b></span><span>{state.year}年 · {state.month}月</span><small>坐拥 {state.cities.filter(c => c.forceId === state.playerForceId).length} 城</small></div>
             <div className="baye-menu-actions">
               <button className="primary" data-autofocus onClick={close}><GameIcon name="battle" size={22} /><span><b>继续游戏</b><small>重返舆图，运筹天下</small></span><span aria-hidden="true">→</span></button>
-              <button onClick={() => setPanel({ kind: "save" })}><GameIcon name="save" size={22} /><span><b>存档管理</b><small>保存进度 · 读取存档</small></span></button>
+              <button onClick={() => setPanel({ kind: "save" })}><GameIcon name="archive" size={22} /><span><b>存档管理</b><small>保存进度 · 读取存档</small></span></button>
             </div>
             </>
           )}
@@ -1448,9 +1448,9 @@ export default function BayeApp({
       {!seasonTransition && !reports.length && income && state && state.over === "playing" && (
         <Dialog title="月初 · 收税收粮" onClose={() => setIncome(null)}>
           <div className="baye-income">
-            {income.map((e) => (
-              <div key={e.cityId}>
-                <b>{e.cityName}</b>
+            {incomeRows(state, income).map((e) => (
+              <div key={e.key}>
+                <b>{e.name}</b>
                 <span>
                   <TaxIcon />
                   收税 <strong>{e.tax.toLocaleString()}</strong>
@@ -1480,7 +1480,7 @@ export default function BayeApp({
             </div>
           </div>
           <p className="muted">
-            每3月收税、6/10月收粮；明细可在「查看全部消息」复核。
+            每3个月收税，6月和10月收粮。军团收入合并显示，逐城明细见「查看全部消息」。
           </p>
           <div className="baye-actions">
             <button

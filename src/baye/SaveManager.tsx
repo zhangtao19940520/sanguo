@@ -27,7 +27,7 @@ export function SaveManager({ state, initialMode, onClose, onLoad, confirm, noti
   };
   return <Dialog title={mode === 'save' ? '存储进度' : mode === 'load' ? '读取进度' : '存档管理'} onClose={onClose} className="baye-save-dialog">
     <div className="baye-save-current">
-      <span className="baye-save-emblem"><GameIcon name="save" size={28} /></span>
+      <span className="baye-save-emblem"><GameIcon name={mode ?? 'archive'} size={28} /></span>
       <div><span className="baye-save-eyebrow">当前征程</span><strong>{ruler(state, state.playerForceId)?.name ?? '未知君主'}<span>势力</span></strong></div>
       <span className="baye-save-date"><GameIcon name="calendar" size={16} />{state.year}年{state.month}月</span>
       <SaveActions label="当前进度">{closeMenu => <button type="button" onClick={() => { closeMenu(); exportFile(state, '当前进度'); }}>导出当前进度</button>}</SaveActions>
@@ -37,7 +37,7 @@ export function SaveManager({ state, initialMode, onClose, onLoad, confirm, noti
         <GameIcon name="save" size={30} /><span><b>存储进度</b><small>将当前征程保存到手动档位</small></span><span aria-hidden="true">→</span>
       </button>
       <button type="button" onClick={() => setMode('load')}>
-        <GameIcon name="report" size={30} /><span><b>读取进度</b><small>从已有存档继续征程</small></span><span aria-hidden="true">→</span>
+        <GameIcon name="load" size={30} /><span><b>读取进度</b><small>从已有存档继续征程</small></span><span aria-hidden="true">→</span>
       </button>
     </div> : <>
       <div className="baye-save-section">
@@ -65,7 +65,7 @@ export function SaveManager({ state, initialMode, onClose, onLoad, confirm, noti
                 if (stored) confirm({ text: `覆盖${slotLabel(slot)}？原有进度将被替换。`, run });
                 else run();
               }} />
-            <div className="baye-save-number" aria-hidden="true">{slot === 0 ? <GameIcon name="save" size={24} /> : `0${slot}`}</div>
+            <div className="baye-save-number" aria-hidden="true">{slot === 0 ? <GameIcon name="archive" size={24} /> : `0${slot}`}</div>
             <div className="baye-save-info" id={`save-slot-info-${slot}`}>
               <div className="baye-save-title"><h4>{slotLabel(slot)}</h4><span className="baye-save-badge">{slot === 0 ? '每月更新' : stored ? '已存档' : '空档位'}</span></div>
               {stored ? <>

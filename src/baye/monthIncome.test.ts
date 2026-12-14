@@ -1,9 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { newGame } from "./data";
+import { incomeRows, rulerCityId } from "./corps";
 import { endMonth } from "./turn";
 import type { IncomeEntry } from "./types";
 
 describe("month income collector", () => {
+  it("同一军团合并税粮，不同军团和直辖城市各自列出", () => {
+    const s = newGame("1", 1, 42);
+    const capital = s.cities[rulerCityId(s)!];
+    const [a, b, c, direct] = s.cities.filter(city => city !== capital);
+    for (const city of [a, b, c, direct]) city.forceId = s.playerForceId;
+    s.corps = [[a, b], [c]].map((cities, i) => ({
+      id: i + 1, commanderId: null, policy: "balanced", defense: "manual",
+      cities: cities.map(({ id }) => ({ id })),
+    }));
+    const entries = [capital, a, c, b, direct].map((city, i) => ({
+      cityId: city.id, cityName: city.name, tax: i * 10, grain: 4 - i,
+    }));
+    const original = structuredClone(entries);
+    expect(incomeRows(s, entries).map(({ name, tax, grain }) => [name, tax, grain])).toEqual([
+      [capital.name, 0, 4],
+      ["第一军团", 40, 4],
+      ["第二军团", 20, 2],
+      [direct.name, 40, 0],
+    ]);
+    expect(entries).toEqual(original);
+  });
   it("collects player tax at quarter months, identical state with/without", () => {
     const s = newGame("1", 1, 42);
     s.month = 2; // settle -> 3, tax month

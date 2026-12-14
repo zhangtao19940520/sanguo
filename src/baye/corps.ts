@@ -1,7 +1,7 @@
 import { capacity, here, ruler } from './data';
 import { inspectPopulationGain, recruitMax } from './population';
 import { cost, domesticLimitReason, labels, make, validate } from './strategy';
-import type { City, Command, Corps, CorpsPolicy, Game, Officer, OrderKind } from './types';
+import type { City, Command, Corps, CorpsPolicy, Game, IncomeEntry, Officer, OrderKind } from './types';
 
 export const policies: Record<CorpsPolicy, string> = {
   balanced: '均衡发展', devotion: '安抚民心', prevention: '防灾为先',
@@ -25,6 +25,24 @@ export function rulerCityId(s: Game): number | null {
 export function corpsForCity(s: Game, city: City): Corps | undefined {
   if (city.forceId !== s.playerForceId || city.id === rulerCityId(s)) return undefined;
   return s.corps?.find(group => group.cities.some(member => member.id === city.id));
+}
+export function incomeRows(s: Game, income: readonly IncomeEntry[]) {
+  const rows = new Map<string, { key: string; name: string; tax: number; grain: number }>();
+  for (const entry of income) {
+    const corps = corpsForCity(s, s.cities[entry.cityId]);
+    const key = corps ? `corps-${corps.id}` : `city-${entry.cityId}`;
+    const row = rows.get(key);
+    if (row) {
+      row.tax += entry.tax;
+      row.grain += entry.grain;
+    } else {
+      rows.set(key, {
+        key, name: corps ? corpsName(corps.id) : entry.cityName,
+        tax: entry.tax, grain: entry.grain,
+      });
+    }
+  }
+  return [...rows.values()];
 }
 export function commander(s: Game, corps: Corps) {
   return corps.cities.flatMap(({ id }) => here(s, s.cities[id]))
