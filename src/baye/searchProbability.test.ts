@@ -59,7 +59,7 @@ describe('搜索武将概率调整', () => {
     expect(s.cities.some(c => c.goods.some(g => g.id === sword.id))).toBe(false);
   });
 
-  it.each([55, 80, 150])('智力 %i 的得将率精确为最初的 2.028 倍，保留智力取整', iq => {
+  it.each([55, 80, 150])('智力 %i 的得将率精确为最初的 2.4 倍，保留智力取整', iq => {
     const { s, target, search } = fixture(iq);
     const random = vi.spyOn(rng, 'randInt');
     let joined = 0;
@@ -76,7 +76,7 @@ describe('搜索武将概率调整', () => {
       }
     }
     const oldProbability = Math.ceil(iq / 2) / (4 * 150);
-    expect(joined / (2000 * 75)).toBeCloseTo(oldProbability * 1.3 * 1.3 * 1.2, 12);
+    expect(joined / (2000 * 75)).toBeCloseTo(oldProbability * 2.4, 12);
   });
 
   it('非伯乐也会报告访到武将及拒仕，武将仍留在当地在野', () => {

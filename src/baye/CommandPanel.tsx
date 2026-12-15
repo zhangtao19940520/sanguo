@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { induceStrength, SUBVERT_DEVOTION_LIMIT } from "./diplomacy";
 import { cityTravelMonths } from "./travel";
 import { MoveCityMap } from "./MoveCityMap";
@@ -65,7 +66,8 @@ export function CommandPanel({
       kind === "battle" && idle.length ? [idle[0].id] : []
     ),
     [confirm, setConfirm] = useState(false),
-    [cityView, setCityView] = useState<'list' | 'map'>('list');
+    [cityView, setCityView] = useState<'list' | 'map'>('map'),
+    [cityPickerOpen, setCityPickerOpen] = useState(false);
   const o = state.officers.find((o) => o.id === officerId),
     co = cost(kind);
   const selectedTroops = ids.reduce((sum, id) => sum + (state.officers.find(o => o.id === id)?.arms ?? 0), 0);
@@ -76,7 +78,8 @@ export function CommandPanel({
     setFood(battleFoodRecommendation(troops, city.food).food);
   }
   const targetsCity = ["move", "transport", "battle", "recon"].includes(kind);
-  const cityCards = ["move", "battle", "recon", "transport"].includes(kind);
+  const cityCards = targetsCity;
+  const mapMode = kind === "move" || kind === "battle" || kind === "transport" ? kind : null;
   const cityTargetLabel = kind === "transport" ? "输送目标城市" : kind === "move" ? "移动目标城市" : kind === "recon" ? "侦察目标邻城" : "出征目标邻城";
   const noCityTarget = kind === "transport" ? "本城没有相邻的己方城池" : kind === "move" ? "本城没有可移动的城池" : `本城没有可${kind === "recon" ? "侦察" : "进攻"}的邻城`;
   const cityTargets = targetsCity
@@ -122,6 +125,9 @@ export function CommandPanel({
     "induce",
   ].includes(kind);
   const target = targets.some((t) => t.id === targetId) ? targetId : targets[0]?.id;
+  const destination = cityTargets.find(c => c.id === target);
+  const garrison = destination && destination.forceId === state.playerForceId
+    ? here(state, destination) : null;
   const surrenderTarget =
     kind === "surrender"
       ? state.officers.find((o) => o.id === target)
@@ -332,7 +338,7 @@ export function CommandPanel({
             </div>
             <div className="baye-officer-picks">
               {idle.map((p) => (
-                <label key={p.id}>
+                <label key={p.id} className={ids[0] === p.id ? "is-commander" : undefined}>
                   <input
                     type="checkbox"
                     checked={ids.includes(p.id)}
@@ -367,6 +373,8 @@ export function CommandPanel({
                     <span>武力 <b>{p.war}</b></span>
                     <span>智力 <b>{p.iq}</b></span>
                     <span>体力 <b>{p.thew}</b></span>
+                    <span>忠诚 <b>{p.devotion}</b></span>
+                    <span>等级 <b>{p.level}</b></span>
                   </span>
                 </label>
               ))}
@@ -397,43 +405,95 @@ export function CommandPanel({
           />
         )}
         {cityCards && (
-          <div className="baye-recon-targets">
-            <div className="baye-recon-heading">
-              <b>{kind === "transport" ? "输送目标" : kind === "move" ? "移动目标" : kind === "recon" ? "侦察邻城" : "出征目标"}</b>
-              <span>{cityTargets.length} 座可选 · 单选</span>
-            </div>
-            {(kind === "move" || kind === "battle") && <div className="baye-move-view-toggle" role="group" aria-label={`${kind === "battle" ? "出征" : "移动"}目标视角`}>
-              <button type="button" aria-pressed={cityView === 'list'} onClick={() => setCityView('list')}>列表视角</button>
-              <button type="button" aria-pressed={cityView === 'map'} onClick={() => setCityView('map')}>地图视角</button>
-            </div>}
-            {(kind === "move" || kind === "battle") && cityView === 'map' ? (
-              <MoveCityMap mode={kind === "battle" ? "battle" : "move"} state={state} origin={city} targets={cityTargets} selected={target} onSelect={setTarget} />
-            ) : (
-            <div className="baye-recon-grid" role="radiogroup" aria-label={cityTargetLabel}>
-              {cityTargets.map((c) => {
-                const stationed = kind === "move" ? here(state, c) : [];
-                return (
-                <label key={c.id} className={`baye-recon-city ${target === c.id ? "selected" : ""}`}>
-                  <input type="radio" name={`${kind}-target`} value={c.id}
-                    checked={target === c.id} onChange={() => setTarget(c.id)} />
-                  <span className="baye-recon-identity">
-                    <b>{c.name}</b>
-                    {kind !== "transport" && kind !== "move" && <small>{c.forceId === null ? "空城" : `${ruler(state, c.forceId)?.name ?? "未知"}势力`}</small>}
-                    {kind === "move" && <small>
-                      {c.forceId === null && "空城 · "}武将 {stationed.length} 人<br />
-                      驻军 {stationed.reduce((sum, officer) => sum + officer.arms, 0).toLocaleString()} 兵
-                    </small>}
-                    {kind === "transport" && <small className="baye-transport-city-stock">
-                      金 {c.money.toLocaleString()} · 粮 {c.food.toLocaleString()}<br />
-                      预备役 {c.reserve.toLocaleString()} 人
-                    </small>}
-                  </span>
-                  <span className="baye-recon-status">{kind === "move" ? `${cityTravelMonths(state, city.id, c.id)}个月${target === c.id ? " · 已选" : ""}` : target === c.id ? "已选" : "邻城"}</span>
-                </label>
-                );
-              })}
-              {!cityTargets.length && <p className="muted">{noCityTarget}，{kind === "transport" ? "只能输送至相邻的己方城池。" : kind === "move" ? "只能选择有可达路线的己方城池或空城。" : "需与非己方城池直接相邻。"}</p>}
-            </div>
+          <div className="baye-single-field">
+            <span>{cityTargetLabel}</span>
+            <button type="button" className="baye-city-picker-summary"
+              aria-haspopup="dialog" aria-expanded={cityPickerOpen}
+              onClick={() => setCityPickerOpen(true)}>
+              <span className="baye-destination-icon">
+                <GameIcon name={commandIcons[kind]} size={26} />
+              </span>
+              <span className="baye-single-identity">
+                <b>{destination?.name ?? "未选择"}</b>
+                <small>{cityTargets.length} 座可选</small>
+              </span>
+              {destination && garrison && (
+                <span className="baye-single-attributes">
+                  <span>武将 <b>{garrison.length}</b></span>
+                  <span>兵力 <b>{garrison.reduce((sum, o) => sum + o.arms, 0).toLocaleString()}</b></span>
+                  <span>金钱 <b>{destination.money.toLocaleString()}</b></span>
+                  <span>粮食 <b>{destination.food.toLocaleString()}</b></span>
+                  <span>预备役 <b>{destination.reserve.toLocaleString()}</b></span>
+                </span>
+              )}
+              <span className="baye-single-change">
+                {destination ? "更换" : "选择"}<span aria-hidden="true">⌄</span>
+              </span>
+            </button>
+            {cityPickerOpen && createPortal(
+              <Dialog title={cityTargetLabel} onClose={() => setCityPickerOpen(false)} wide
+                className={`baye-city-picker-dialog${mapMode ? " has-map" : ""}`}>
+                <div className="baye-picker-toolbar">
+                  <span><b>{city.name}</b> 出发 · {cityTargets.length} 座可选</span>
+                  {mapMode && (
+                    <div className="baye-picker-views">
+                      <button type="button" className="baye-map-hint" aria-label="地图选城说明"
+                        aria-describedby="city-map-hint" onClick={e => e.currentTarget.focus()}>
+                        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                          <circle cx="10" cy="10" r="8" />
+                          <path d="M10 9v5M10 6v.2" strokeLinecap="round" />
+                        </svg>
+                      </button>
+                      <span id="city-map-hint" role="tooltip">点击亮色城池选择目的地；灰色城池不可选。窄屏可左右滑动地图。</span>
+                      <div className="baye-move-view-toggle" role="group" aria-label={`${labels[kind]}目标视角`}>
+                        <button type="button" aria-pressed={cityView === 'map'} onClick={() => setCityView('map')}>地图视角</button>
+                        <button type="button" aria-pressed={cityView === 'list'} onClick={() => setCityView('list')}>列表视角</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                {mapMode && cityView === 'map' ? (
+                  <MoveCityMap mode={mapMode} state={state} origin={city} targets={cityTargets} selected={target}
+                    onSelect={(id) => { setTarget(id); setCityPickerOpen(false); }} />
+                ) : (
+                  <div className="baye-recon-grid" role="radiogroup" aria-label={cityTargetLabel}>
+                    {cityTargets.map((c) => {
+                      const stationed = c.forceId === state.playerForceId ? here(state, c) : [];
+                      return (
+                        <label key={c.id} className={`baye-recon-city ${target === c.id ? "selected" : ""}`}>
+                          <input type="radio" name={`${kind}-target`} value={c.id}
+                            checked={target === c.id} onChange={() => { setTarget(c.id); setCityPickerOpen(false); }}
+                            onClick={() => { if (target === c.id) setCityPickerOpen(false); }} />
+                          <span className="baye-recon-identity">
+                            <b>{c.name}</b>
+                            {kind !== "transport" && kind !== "move" && <small>{c.forceId === null ? "空城" : `${ruler(state, c.forceId)?.name ?? "未知"}势力`}</small>}
+                            {(kind === "move" || kind === "transport") && <small>
+                              {c.forceId === null && "空城 · "}武将 {stationed.length} 人<br />
+                              驻军 {stationed.reduce((sum, officer) => sum + officer.arms, 0).toLocaleString()} 兵
+                            </small>}
+                            {kind === "transport" && <small className="baye-transport-city-stock">
+                              金 {c.money.toLocaleString()} · 粮 {c.food.toLocaleString()}<br />
+                              预备役 {c.reserve.toLocaleString()} 人
+                            </small>}
+                          </span>
+                          <span className="baye-recon-status">{kind === "move" ? `${cityTravelMonths(state, city.id, c.id)}个月${target === c.id ? " · 已选" : ""}` : target === c.id ? "已选" : "邻城"}</span>
+                        </label>
+                      );
+                    })}
+                    {!cityTargets.length && <p className="muted">{noCityTarget}，{kind === "transport" ? "只能输送至相邻的己方城池。" : kind === "move" ? "只能选择有可达路线的己方城池或空城。" : "需与非己方城池直接相邻。"}</p>}
+                  </div>
+                )}
+                {mapMode && (
+                  <div className="baye-move-map-selection">
+                    {destination ? <>
+                      <b>{city.name} → {destination.name}</b>
+                      <span>{mapMode === "transport" ? "月末执行" : `${mapMode === "battle" ? 1 : cityTravelMonths(state, city.id, destination.id)}个月`} · {destination.forceId === null ? "空城" : ruler(state, destination.forceId)?.name ?? "未知势力"}</span>
+                      {mapMode === "transport" && <span>金 {destination.money.toLocaleString()} · 粮 {destination.food.toLocaleString()} · 预备役 {destination.reserve.toLocaleString()} 人</span>}
+                      {mapMode === "move" && garrison && <span>武将 {garrison.length} 人 · 驻军 {garrison.reduce((sum, o) => sum + o.arms, 0).toLocaleString()} 兵</span>}
+                    </> : <span>{noCityTarget}</span>}
+                  </div>
+                )}
+              </Dialog>, document.body
             )}
           </div>
         )}
@@ -745,7 +805,7 @@ export function CommandPanel({
           <section className="baye-transport-cargo" aria-label="输送物资数量">
             <div className="baye-recon-heading">
               <b>输送物资</b>
-              <span>{city.name} → {cityTargets.find(c => c.id === target)?.name ?? "未选择目标"}</span>
+              <span>{city.name} → {destination?.name ?? "未选择目标"}</span>
             </div>
             <div className="baye-transport-resources">
               {[

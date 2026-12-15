@@ -491,12 +491,15 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
       break;
 
     case "search": {
-      /* 搜将权重为 507/2000，即最初 1/8 × 1.3 × 1.3 × 1.2。
-         从空手分支挪出；道具仍为 250/2000，钱粮各 500/2000。
-         将/物分别抽原 150 门的偶/奇数，
-         保留智力门槛及武将伯乐规则，也保留奇数智力时原有的取整概率。 */
+      /* 搜将权重由 507/2000 提高至 600/2000，新增部分取自空手分支；
+         道具仍为 250/2000，钱粮各 500/2000。将/物分别抽原 150 门的
+         偶/奇数，保留智力门槛、伯乐规则及奇数智力时的取整概率。 */
       const r = randInt(s, 0, 1999),
-        discovery = r < 757 ? randInt(s, 0, 74) * 2 + (r < 507 ? 0 : 1) : 0;
+        searchOfficer = r < 507 || (r >= 1757 && r < 1850),
+        searchGoods = r >= 507 && r < 757,
+        discovery = searchOfficer || searchGoods
+          ? randInt(s, 0, 74) * 2 + (searchOfficer ? 0 : 1)
+          : 0;
       if (r >= 757 && r < 1257)
         city.money = sat(
           city.money + 10 + randInt(s, 0, Math.max(1, o.iq * 2) - 1), CITY_RESOURCE_LIMIT
@@ -505,8 +508,8 @@ export function execute(s: Game, c: Order, reports?: OrderReport[]) {
         city.food = sat(
           city.food + 10 + randInt(s, 0, Math.max(1, o.iq * 2) - 1), CITY_RESOURCE_LIMIT
         );
-      else if (r < 757 && discovery < o.iq) {
-        if (discovery % 2 === 0) {
+      else if ((searchOfficer || searchGoods) && discovery < o.iq) {
+        if (searchOfficer) {
           const list = freeOfficersHere(s, city.id);
           if (list.length) {
             const t = pick(s, list);

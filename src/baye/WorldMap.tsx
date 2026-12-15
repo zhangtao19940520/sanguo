@@ -89,7 +89,7 @@ export function WorldMap({
     hoverTimeout.current = window.setTimeout(() => {
       hoverTimeout.current = undefined;
       setHover(null);
-    }, 350);
+    }, 200);
   };
   useEffect(() => () => {
     window.clearTimeout(hoverTimeout.current);
@@ -494,7 +494,7 @@ export function WorldMap({
                   hoverShowTimeout.current = undefined;
                   pendingHover.current = null;
                   setHover(id);
-                }, 400);
+                }, 200);
               }
             }
           }

@@ -25,7 +25,13 @@ const glyphs = {
   confiscate: <><path className="icon-inlay" d="M4 12h16v9H4z"/><path d="M4 12h16v9H4zM8 12v9m8-9v9M12 3v10M8 7l4-4 4 4"/></>,
   trade: <><circle className="icon-inlay" cx="12" cy="12" r="4"/><path d="M3 8h16l-4-4M21 16H5l4 4"/><circle cx="12" cy="12" r="4"/><path d="M11 11h2v2h-2z"/></>,
   treat: <><path className="icon-inlay" d="M6 4h12v4c0 5-12 5-12 0z"/><path d="M6 4h12v4c0 5-12 5-12 0V4ZM3 5v3c0 3 3 4 5 4m13-7v3c0 3-3 4-5 4M12 12v8M7 21h10M8 7h8"/></>,
-  transport: <><path className="icon-inlay" d="M4 5h12v11H4z"/><path d="M4 5h12v11H4zM4 10h12m-6-5v11M2 17h18l2-8h-4"/><circle cx="6" cy="20" r="2"/><circle cx="17" cy="20" r="2"/></>,
+  transport: <>
+    <path className="icon-inlay" d="M4 10Q4 7 8 5L6.5 2H12L10.5 5Q15 7 15 10Z"/>
+    <path d="M4 10Q4 7 8 5L6.5 2H12L10.5 5Q15 7 15 10M7.5 5H11"/>
+    <path d="M1.5 10H17L15.5 14H12M6 14H3L1.5 10M15.5 14L22.5 9"/>
+    <circle cx="9" cy="17.5" r="4.5"/>
+    <path strokeWidth="1.15" d="M9 13V22M5.1 15.25L12.9 19.75M5.1 19.75L12.9 15.25"/>
+  </>,
   move: <><path className="icon-inlay" d="M4 17h5v4H4zM15 3h5v4h-5z"/><path d="M4 17h5v4H4zM15 3h5v4h-5zM7 17v-5h11V7m-7 2 3 3-3 3"/></>,
   alienate: <><path d="M9 4H5v6h4l-2 4 3 3-3 4M15 4h4v6h-4l2 4-3 3 3 4M3 3l18 18"/><path className="icon-inlay" d="M5 4h4v6H5zM15 4h4v6h-4z"/></>,
   canvass: <><circle className="icon-inlay" cx="9" cy="7" r="3"/><circle cx="9" cy="7" r="3"/><path d="M3 21v-4a6 6 0 0 1 12 0v4M16 6h6m-3-3 3 3-3 3M6 17h6"/></>,
