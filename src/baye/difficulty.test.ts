@@ -5,7 +5,7 @@ import { strategyAI } from './turn';
 import type { Difficulty } from './types';
 
 describe('电脑难度补给', () => {
-  it.each<[Difficulty, number]>([['easy', 100], ['normal', 200], ['hard', 300]])(
+  it.each<[Difficulty, number]>([['easy', 200], ['normal', 300], ['hard', 400]])(
     '%s 每月只给电脑城池对应补给', (difficulty, bonus) => {
       const game = newGame('1', 1, 42, difficulty);
       const enemy = game.cities.find(c => c.forceId !== null && c.forceId !== game.playerForceId)!;
@@ -30,11 +30,11 @@ describe('电脑难度补给', () => {
     loaded.officers.forEach(o => { if (o.cityId === enemy.id) o.cityId = null; });
     Object.assign(enemy, { food: 0, money: CITY_RESOURCE_LIMIT - 10, reserve: 65530 });
     strategyAI(loaded);
-    expect([enemy.food, enemy.money, enemy.reserve]).toEqual([600, CITY_RESOURCE_LIMIT, 65535]);
+    expect([enemy.food, enemy.money, enemy.reserve]).toEqual([700, CITY_RESOURCE_LIMIT, 65535]);
     expect(() => parseSave(JSON.stringify({ ...game, difficulty: 'invalid' }))).toThrow();
   });
 
-  it.each<[Difficulty, number, number, number]>([['easy', 100, 300, 1], ['normal', 200, 400, 2], ['hard', 300, 500, 3]])(
+  it.each<[Difficulty, number, number, number]>([['easy', 200, 300, 1], ['normal', 300, 400, 2], ['hard', 400, 500, 3]])(
     '%s 粮食保底后补给，并优先补兵力比例最低的驻将', (difficulty, bonus, floor, count) => {
       const game = newGame('1', 1, 42, difficulty);
       const city = game.cities.find(c => c.forceId !== null && c.forceId !== game.playerForceId)!;
@@ -59,8 +59,8 @@ describe('电脑难度补给', () => {
     people.forEach((o, i) => Object.assign(o, { forceId: city.forceId, cityId: city.id, status: 'active', level: 1, war: 45, iq: 45, arms: i * 100 }));
     Object.assign(city, { food: 100, reserve: 0 });
     strategyAI(game);
-    expect(city.food).toBe(400);
-    expect(people.map(o => o.arms)).toEqual([300, 100]);
+    expect(city.food).toBe(500);
+    expect(people.map(o => o.arms)).toEqual([400, 100]);
     expect(city.reserve).toBe(0);
   });
 });

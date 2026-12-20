@@ -12,9 +12,9 @@ import { cityMonthlyUpkeep } from './upkeep';
 import { officerDeath, oldAgeDeathChance } from './officerDeath';
 export { updateSatraps } from './satrap';
 const aiDifficulty = {
-  easy: { bonus: 100, foodFloor: 300, officers: 1 },
-  normal: { bonus: 200, foodFloor: 400, officers: 2 },
-  hard: { bonus: 300, foodFloor: 500, officers: 3 },
+  easy: { bonus: 200, foodFloor: 300, officers: 1 },
+  normal: { bonus: 300, foodFloor: 400, officers: 2 },
+  hard: { bonus: 400, foodFloor: 500, officers: 3 },
 } as const;
 export function strategyAI(s: Game, includePlayer = false) {
   // 每势力每月最多一次携城策反或举国劝降，避免按城、按将叠加概率。

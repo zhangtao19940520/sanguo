@@ -2204,6 +2204,11 @@
   color: var(--ink);
   letter-spacing: 2px;
 }
+.baye-income-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .baye-income strong {
   color: var(--gold-hi);
   font-variant-numeric: tabular-nums;

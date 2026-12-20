@@ -18,11 +18,11 @@ describe("month income collector", () => {
       cityId: city.id, cityName: city.name, tax: i * 10, grain: 4 - i,
     }));
     const original = structuredClone(entries);
-    expect(incomeRows(s, entries).map(({ name, tax, grain }) => [name, tax, grain])).toEqual([
-      [capital.name, 0, 4],
-      ["第一军团", 40, 4],
-      ["第二军团", 20, 2],
-      [direct.name, 40, 0],
+    expect(incomeRows(s, entries).map(({ kind, name, tax, grain }) => [kind, name, tax, grain])).toEqual([
+      ["corps", "第一军团", 40, 4],
+      ["corps", "第二军团", 20, 2],
+      ["city", capital.name, 0, 4],
+      ["city", direct.name, 40, 0],
     ]);
     expect(entries).toEqual(original);
   });

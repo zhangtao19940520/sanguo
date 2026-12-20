@@ -27,7 +27,7 @@ export function corpsForCity(s: Game, city: City): Corps | undefined {
   return s.corps?.find(group => group.cities.some(member => member.id === city.id));
 }
 export function incomeRows(s: Game, income: readonly IncomeEntry[]) {
-  const rows = new Map<string, { key: string; name: string; tax: number; grain: number }>();
+  const rows = new Map<string, { key: string; kind: 'corps' | 'city'; name: string; tax: number; grain: number }>();
   for (const entry of income) {
     const corps = corpsForCity(s, s.cities[entry.cityId]);
     const key = corps ? `corps-${corps.id}` : `city-${entry.cityId}`;
@@ -37,12 +37,12 @@ export function incomeRows(s: Game, income: readonly IncomeEntry[]) {
       row.grain += entry.grain;
     } else {
       rows.set(key, {
-        key, name: corps ? corpsName(corps.id) : entry.cityName,
+        key, kind: corps ? 'corps' : 'city', name: corps ? corpsName(corps.id) : entry.cityName,
         tax: entry.tax, grain: entry.grain,
       });
     }
   }
-  return [...rows.values()];
+  return [...rows.values()].sort((a, b) => Number(a.kind === 'city') - Number(b.kind === 'city'));
 }
 export function commander(s: Game, corps: Corps) {
   return corps.cities.flatMap(({ id }) => here(s, s.cities[id]))

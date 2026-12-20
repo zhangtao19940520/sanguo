@@ -299,6 +299,16 @@ export default function BayeApp({
   const [seasonTransition, setSeasonTransition] = useState<{ year: number; month: number } | null>(null);
   const [playerTurnNote, setPlayerTurnNote] = useState<{ name: string; text: string } | null>(null);
   const finishSeasonTransition = useCallback(() => setSeasonTransition(null), []);
+  // 游戏进行期间，关闭、刷新或离开网页时由浏览器弹出确认提示。
+  useEffect(() => {
+    if (screen !== "game") return;
+    const confirmLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", confirmLeave);
+    return () => window.removeEventListener("beforeunload", confirmLeave);
+  }, [screen]);
   /* ref 同步防重入：E 键连发/双击在渲染提交前也进不来。 */
   const advancingRef = useRef(false);
   const audio = useGameAudio(screen !== "game" ? "menu" : state?.phase === "battle" ? "battle" : "strategy", toast);
@@ -1450,7 +1460,7 @@ export default function BayeApp({
           <div className="baye-income">
             {incomeRows(state, income).map((e) => (
               <div key={e.key}>
-                <b>{e.name}</b>
+                <b className="baye-income-name"><GameIcon name={e.kind === "corps" ? "officer" : "domestic"} size={17} />{e.name}</b>
                 <span>
                   <TaxIcon />
                   收税 <strong>{e.tax.toLocaleString()}</strong>
